@@ -67,12 +67,32 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-val kPage = Color(0xFF0F0F0F)
-val kCard = Color(0xFF161616)
-val kCard2 = Color(0xFF1C1C1C)
-val kInk = Color(0xFFF5F5F5)
-val kMuted = Color(0xFF9A9A9A)
-val kPill = Color(0xFF2A2A2A)
+/* ===================== الثيم: نظام / داكن / فاتح ===================== */
+object Theme {
+    var mode by mutableStateOf("system")
+    var systemDark by mutableStateOf(true)
+    val dark: Boolean get() = when (mode) {
+        "dark" -> true
+        "light" -> false
+        else -> systemDark
+    }
+
+    fun load() {
+        mode = Store.theme()
+    }
+
+    fun set(m: String) {
+        mode = m
+        Store.setTheme(m)
+    }
+}
+
+val kPage: Color get() = if (Theme.dark) Color(0xFF0F0F0F) else Color(0xFFF1F1F1)
+val kCard: Color get() = if (Theme.dark) Color(0xFF161616) else Color(0xFFFFFFFF)
+val kCard2: Color get() = if (Theme.dark) Color(0xFF1C1C1C) else Color(0xFFE8E8E8)
+val kInk: Color get() = if (Theme.dark) Color(0xFFEFEFEF) else Color(0xFF111111)
+val kMuted: Color get() = if (Theme.dark) Color(0xFF9A9A9A) else Color(0xFF6E6E6E)
+val kPill: Color get() = if (Theme.dark) Color(0xFF272727) else Color(0xFFEFEFEF)
 val kNav = Color(0xFF161616)
 val kNavPill = Color(0xFF272727)
 val kNavStroke = Color(0xFF8C8C8C)
@@ -277,6 +297,19 @@ fun Rom2naApp() {
     var presetQuery by remember { mutableStateOf("") }
     var openArtist by remember { mutableStateOf<Artist?>(null) }
     var artistFromPlayer by remember { mutableStateOf(false) }
+    val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+    SideEffect { Theme.systemDark = sysDark }
+    LaunchedEffect(Unit) { Theme.load() }
+    LaunchedEffect(Theme.dark) {
+        (ctx as? android.app.Activity)?.window?.let { w ->
+            w.statusBarColor = if (Theme.dark) 0xFF0F0F0F.toInt() else 0xFFF1F1F1.toInt()
+            w.navigationBarColor = w.statusBarColor
+            try {
+                androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = !Theme.dark
+            } catch (_: Throwable) {
+            }
+        }
+    }
     var lastBack by remember { mutableStateOf(0L) }
 
     BackHandler {
@@ -664,6 +697,35 @@ fun VolumeRow() {
     }
 }
 
+@Composable
+fun TrackArt(t: Track, size: Dp) {
+    var url by remember(t.id) { mutableStateOf(t.thumb) }
+    var tried by remember(t.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.size(size).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) {
+        IconNote(kMuted, size * 0.38f)
+        if (url.isNotEmpty()) {
+            AsyncImage(
+                model = url, contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                onState = { st ->
+                    if (st is coil.compose.AsyncImagePainter.State.Error && !tried && t.source == "audius") {
+                        tried = true
+                        scope.launch {
+                            val fresh = Audius.refreshArt(t.id)
+                            if (!fresh.isNullOrEmpty()) {
+                                url = fresh
+                                Store.setThumb(t.id, fresh)
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () -> Unit = {}) {
@@ -687,13 +749,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) {
-            IconNote(kMuted, 18.dp)
-            if (t.thumb.isNotEmpty()) AsyncImage(
-                model = t.thumb, contentDescription = null,
-                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
+        TrackArt(t, 48.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             Text(
@@ -772,43 +828,6 @@ fun MiniPlayer(title: String, artist: String, art: String, playing: Boolean, onO
         Box(Modifier.size(40.dp).clip(CircleShape).background(kCard2).clickable { onToggle() }, contentAlignment = Alignment.Center) {
             if (playing) IconPause(kInk) else IconPlay(kInk)
         }
-    }
-}
-
-@Composable
-fun SettingsScreen() {
-    var wifi by remember { mutableStateOf(Store.wifiOnly()) }
-    val dlCount = Store.downloads().size
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        Spacer(Modifier.height(10.dp))
-        Text(t("الإعدادات", "Settings"), color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
-        Spacer(Modifier.height(16.dp))
-        SectionLabel(t("الصوت والتنزيل", "Audio and downloads"))
-        SettingRow(t("التنزيل على الواي فاي بس", "Download on Wi-Fi only"), null) {
-            SwitchPill(wifi) {
-                wifi = it
-                Store.setWifiOnly(it)
-            }
-        }
-        SettingRow(t("مساحة التخزين", "Storage"), "$dlCount " + t("أغنية محفوظة", "saved songs")) { IconCheck(kMuted) }
-        Spacer(Modifier.height(8.dp))
-        SectionLabel(t("التطبيق", "App"))
-        SettingRow(t("اللغة", "Language"), if (Lang.isAr()) "العربية" else "English") {
-            Box(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable {
-                    val next = if (Lang.isAr()) "en" else "ar"
-                    Lang.set(next)
-                    Store.setLang(next)
-                }.padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(if (Lang.isAr()) "English" else "عربي", color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
-            }
-        }
-        SettingRow(t("عن التطبيق", "About"), "ROM2NA MUSIC 1.0.0") { IconCheck(kMuted) }
-        Spacer(Modifier.height(20.dp))
     }
 }
 

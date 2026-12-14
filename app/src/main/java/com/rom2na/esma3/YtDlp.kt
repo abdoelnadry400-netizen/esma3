@@ -56,6 +56,8 @@ object YtDlp {
         if (!init(ctx)) return@withContext null
         val formats = if (video) {
             listOf("best[ext=mp4][height<=720]/best", "best", "18/best")
+        } else if (Store.quality() == "saver") {
+            listOf("worstaudio/best", "bestaudio/best", "best")
         } else {
             listOf("bestaudio/best", "140/best", "best")
         }
@@ -156,10 +158,10 @@ object YtDlp {
         val out = File(tmpDir, "$base.m4a")
         try {
             val req = YoutubeDLRequest(webUrl)
-            req.addOption("-f", "bestaudio/best")
+            req.addOption("-f", if (Store.quality() == "saver") "worstaudio/best" else "bestaudio/best")
             req.addOption("-x")
             req.addOption("--audio-format", "m4a")
-            req.addOption("--audio-quality", "0")
+            req.addOption("--audio-quality", if (Store.quality() == "saver") "7" else "0")
             req.addOption("-o", out.absolutePath)
             req.addOption("--no-playlist")
             req.addOption("--no-mtime")

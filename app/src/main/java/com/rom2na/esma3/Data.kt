@@ -95,6 +95,18 @@ object Audius {
     }
 
     fun streamUrl(id: String) = "$HOST/v1/tracks/$id/stream?app_name=$APP"
+
+    /// غلاف جديد لو رابط الصورة القديم مات (Audius بيغيّر هوست الصور).
+    suspend fun refreshArt(id: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val body = get("$HOST/v1/tracks/$id?app_name=$APP")
+            val o = JSONObject(body).optJSONObject("data") ?: return@withContext null
+            val art = o.optJSONObject("artwork") ?: return@withContext null
+            art.optString("480x480").ifEmpty { art.optString("150x150") }.ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
 }
 
 /// تخزين محلي بسيط: مفضلة، سجل، تنزيلات (SharedPreferences + JSON).
@@ -206,6 +218,25 @@ object Store {
     fun lang(): String = prefs?.getString("lang", "ar") ?: "ar"
     fun setLang(v: String) {
         prefs?.edit()?.putString("lang", v)?.apply()
+    }
+
+    fun theme(): String = prefs?.getString("theme", "system") ?: "system"
+    fun setTheme(v: String) {
+        prefs?.edit()?.putString("theme", v)?.apply()
+    }
+
+    fun quality(): String = prefs?.getString("quality", "best") ?: "best"
+    fun setQuality(v: String) {
+        prefs?.edit()?.putString("quality", v)?.apply()
+    }
+
+    fun setThumb(id: String, url: String) {
+        listOf("dl", "fav", "recent").forEach { k ->
+            val list = read(k)
+            var changed = false
+            list.forEachIndexed { i, t -> if (t.id == id && t.thumb != url) { list[i] = t.copy(thumb = url); changed = true } }
+            if (changed) write(k, list)
+        }
     }
 
     fun wifiOnly(): Boolean = prefs?.getBoolean("wifiOnly", false) ?: false
