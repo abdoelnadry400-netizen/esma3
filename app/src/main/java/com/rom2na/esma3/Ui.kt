@@ -337,3 +337,25 @@ fun IconHeart(color: Color) {
         drawPath(p, color)
     }
 }
+
+@Composable
+fun IconTrash(color: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val w = 1.8f
+        drawLine(color, Offset(size.width * 0.18f, size.height * 0.28f), Offset(size.width * 0.82f, size.height * 0.28f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.38f, size.height * 0.28f), Offset(size.width * 0.40f, size.height * 0.16f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.62f, size.height * 0.28f), Offset(size.width * 0.60f, size.height * 0.16f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.40f, size.height * 0.16f), Offset(size.width * 0.60f, size.height * 0.16f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.26f, size.height * 0.32f), Offset(size.width * 0.32f, size.height * 0.84f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.74f, size.height * 0.32f), Offset(size.width * 0.68f, size.height * 0.84f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.32f, size.height * 0.84f), Offset(size.width * 0.68f, size.height * 0.84f), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun IconCheck(color: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        drawLine(color, Offset(size.width * 0.2f, size.height * 0.54f), Offset(size.width * 0.42f, size.height * 0.76f), strokeWidth = 2.0f, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.42f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.26f), strokeWidth = 2.0f, cap = StrokeCap.Round)
+    }
+}

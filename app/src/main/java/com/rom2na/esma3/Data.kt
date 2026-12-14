@@ -15,6 +15,7 @@ data class Track(
     val duration: Int,
     val thumb: String,
     val downloadable: Boolean = false,
+    val localPath: String = "",
 )
 
 /// مصدر مفتوح ومرخّص: Audius (بحث + بث + تنزيل للمسموح).
@@ -115,6 +116,7 @@ object Store {
                         duration = o.optInt("duration"),
                         thumb = o.optString("thumb"),
                         downloadable = o.optBoolean("downloadable", false),
+                        localPath = o.optString("localPath"),
                     )
                 )
             }
@@ -134,6 +136,7 @@ object Store {
                     .put("duration", it.duration)
                     .put("thumb", it.thumb)
                     .put("downloadable", it.downloadable)
+                    .put("localPath", it.localPath)
             )
         }
         prefs?.edit()?.putString(key, arr.toString())?.apply()
@@ -157,6 +160,24 @@ object Store {
         list.add(0, t)
         while (list.size > 30) list.removeAt(list.size - 1)
         write("recent", list)
+    }
+
+    fun setLocalPath(id: String, path: String) {
+        val keys = listOf("dl", "fav", "recent")
+        keys.forEach { k ->
+            val list = read(k)
+            var changed = false
+            list.forEachIndexed { i, t ->
+                if (t.id == id) { list[i] = t.copy(localPath = path); changed = true }
+            }
+            if (changed) write(k, list)
+        }
+    }
+
+    fun removeDownload(id: String) {
+        val list = downloads()
+        list.removeAll { it.id == id }
+        write("dl", list)
     }
 
     fun addDownload(t: Track) {

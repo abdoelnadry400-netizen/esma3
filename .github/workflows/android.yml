@@ -42,8 +42,10 @@ jobs:
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell pm grant com.rom2na.esma3 android.permission.READ_EXTERNAL_STORAGE || true
+            adb shell pm grant com.rom2na.esma3 android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.rom2na.esma3/.MainActivity
-            sleep 25
+            sleep 40
             mkdir -p shots
             adb exec-out screencap -p > shots/01_home.png
             # تبويب البحث (الثاني من الشمال)
@@ -65,7 +67,7 @@ jobs:
             sleep 3
             adb exec-out screencap -p > shots/05_player.png
             # قفل المشغل الكبير
-            adb shell input tap 1000 130
+            adb shell input tap 1000 147
             sleep 2
             # تبويب الإعدادات (الثالث)
             adb shell input tap 675 1800
@@ -75,6 +77,17 @@ jobs:
             adb shell input tap 945 1800
             sleep 3
             adb exec-out screencap -p > shots/07_about.png
+            # الرجوع للرئيسية ثم المكتبة ثم التنزيلات
+            adb shell input tap 135 1800
+            sleep 3
+            adb shell input tap 824 175
+            sleep 8
+            adb exec-out screencap -p > shots/08_library.png
+            adb shell input tap 1000 147
+            sleep 3
+            adb shell input tap 966 175
+            sleep 5
+            adb exec-out screencap -p > shots/09_downloads.png
             adb logcat -d -s ROM2NA:V > shots/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()

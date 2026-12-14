@@ -120,7 +120,7 @@ object PlayerConn {
         }
         val items = list.map { t ->
             MediaItem.Builder()
-                .setUri(Audius.streamUrl(t.id))
+                .setUri(if (t.localPath.isNotEmpty()) Uri.parse(t.localPath) else Uri.parse(Audius.streamUrl(t.id)))
                 .setMediaId(t.id)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
@@ -150,6 +150,27 @@ object PlayerConn {
 }
 
 class MainActivity : ComponentActivity() {
+    /// إذن قراءة الصوت (للمكتبة والتنزيلات) — بنطلبه وقت الحاجة بس.
+    fun askAudioPermission() {
+        val perms = ArrayList<String>()
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            perms.add(android.Manifest.permission.READ_MEDIA_AUDIO)
+            perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            perms.add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (android.os.Build.VERSION.SDK_INT < 29) perms.add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        val missing = perms.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            try {
+                requestPermissions(missing.toTypedArray(), 77)
+            } catch (t: Throwable) {
+                Logs.add("طلب الإذن فشل: ${t.message}")
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Logs.add("app start")
@@ -166,7 +187,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Rom2naApp() {
     var tab by remember { mutableIntStateOf(0) }
-    var showPlayer by remember { mutableStateOf(false) }
+    var overlay by remember { mutableIntStateOf(0) }
     var tick by remember { mutableIntStateOf(0) }
     var trending by remember { mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -195,29 +216,30 @@ fun Rom2naApp() {
         }
     }
 
-    if (showPlayer) {
-        PlayerScreen(onClose = { showPlayer = false }, onChanged = { tick++ })
-        return
+    when (overlay) {
+        1 -> { PlayerScreen(onClose = { overlay = 0 }, onChanged = { tick++ }); return }
+        2 -> { DownloadsScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
+        3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
     }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> HomeScreen(trending, loading, onPlay = { list, i -> PlayerConn.playList(list, i); tick++ })
+                0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(list, i); tick++ })
                 1 -> SearchScreen(onPlay = { list, i -> PlayerConn.playList(list, i); tick++ })
                 2 -> SettingsScreen()
                 else -> AboutScreen()
             }
         }
         if (title != null) {
-            MiniPlayer(title ?: "", artist, art, playing, onOpen = { showPlayer = true }, onToggle = { PlayerConn.toggle(); tick++ })
+            MiniPlayer(title ?: "", artist, art, playing, onOpen = { overlay = 1 }, onToggle = { PlayerConn.toggle(); tick++ })
         }
         NavBar(tab) { tab = it }
     }
 }
 
 @Composable
-fun HomeScreen(trending: List<Track>, loading: Boolean, onPlay: (List<Track>, Int) -> Unit) {
+fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, onPlay: (List<Track>, Int) -> Unit) {
     var favs by remember { mutableStateOf(Store.favorites()) }
     var recent by remember { mutableStateOf(Store.recent()) }
     var downloads by remember { mutableStateOf(Store.downloads()) }
@@ -227,9 +249,21 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onPlay: (List<Track>, In
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 24.dp),
     ) {
         item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                Text("ROM2NA MUSIC", color = kInk, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
-                Text("موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(2) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text("التنزيلات", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(3) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text("المكتبة", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("ROM2NA MUSIC", color = kInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+                    Text("موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
+                }
             }
             Spacer(Modifier.height(14.dp))
         }
@@ -432,6 +466,7 @@ fun fmt(ms: Long): String {
 fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
     val ctx = LocalContext.current
     var fav by remember { mutableStateOf(Store.isFavorite(t.id)) }
+    val dl = DlState.progress[t.id]
     Row(
         Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(26.dp)).background(kCard).clickable { onPlay() }.padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -443,7 +478,26 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Text(t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
+        if (t.downloadable) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(kCard2).clickable {
+                    if (dl == null || dl == -1) {
+                        val ok = Downloads.start(ctx, t)
+                        Toast.makeText(ctx, if (ok) "بدأ التنزيل" else "مش قادر أنزّلها", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    dl == null -> IconDownload(kMuted)
+                    dl == -1 -> IconDownload(Color(0xFFB00020))
+                    dl >= 100 -> IconCheck(kInk)
+                    else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(kCard2).clickable {
                 Store.toggleFavorite(t)
