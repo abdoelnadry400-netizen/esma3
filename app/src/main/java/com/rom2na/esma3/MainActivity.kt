@@ -401,7 +401,7 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
                 Spacer(Modifier.height(8.dp))
             }
         }
-        item { SectionTitle(t("مقترحة", "Suggested")) }
+        item { SectionTitle(t("مقترحة — الأحدث أولاً", "Suggested - newest first")) }
         if (loading) {
             item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("بنجيب الموسيقى...", "Loading music..."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
         } else if (trending.isEmpty()) {

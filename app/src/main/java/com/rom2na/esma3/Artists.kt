@@ -94,7 +94,9 @@ fun ArtistScreen(artist: Artist, onBack: () -> Unit, onPlay: (List<Track>, Int) 
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(t("الأحدث أولاً", "Newest first"), color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
+        Spacer(Modifier.height(8.dp))
         when {
             loading -> Text(t("بنجيب أغانيه...", "Loading tracks..."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
             tracks.isEmpty() -> Text(t("مفيش أغاني ظاهرة للفنان ده.", "No tracks found for this artist."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)

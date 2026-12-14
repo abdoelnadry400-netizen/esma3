@@ -23,10 +23,30 @@ object YtDlp {
         return try {
             YoutubeDL.getInstance().init(ctx.applicationContext)
             ready = true
-            Logs.add("yt-dlp اتجهّز")
+            val v = try { YoutubeDL.getInstance().version(ctx.applicationContext) } catch (t: Throwable) { null }
+            Logs.add("yt-dlp اتجهّز — النسخة: " + (v ?: "?"))
             true
         } catch (t: Throwable) {
             Logs.add("yt-dlp init فشل: ${t.message}")
+            false
+        }
+    }
+
+    @Synchronized
+    fun update(ctx: Context, force: Boolean = false): Boolean {
+        val last = Store.ytdlUpdatedAt()
+        val fresh = System.currentTimeMillis() - last < 6 * 3600_000L
+        if (!force && fresh) return false
+        return try {
+            if (!init(ctx)) return false
+            val st = YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel._STABLE)
+            Logs.add("تحديث yt-dlp: " + st.name)
+            if (st == YoutubeDL.UpdateStatus.DONE || st == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) {
+                Store.setYtdlUpdatedAt(System.currentTimeMillis())
+                true
+            } else false
+        } catch (t: Throwable) {
+            Logs.add("تحديث yt-dlp فشل: " + (t.message ?: ""))
             false
         }
     }
@@ -39,6 +59,7 @@ object YtDlp {
         } else {
             listOf("bestaudio/best", "140/best", "best")
         }
+        var triedUpdate = false
         for (f in formats) {
             try {
                 val req = YoutubeDLRequest(webUrl)
@@ -46,6 +67,8 @@ object YtDlp {
                 req.addOption("-f", f)
                 req.addOption("--no-playlist")
                 req.addOption("--no-warnings")
+                req.addOption("--no-check-certificates")
+                req.addOption("--extractor-args", "youtube:player_client=android,ios,web_safari,tv")
                 val res = YoutubeDL.getInstance().execute(req)
                 val url = (res.out ?: "").lineSequence().map { it.trim() }.firstOrNull { it.startsWith("http") }
                 if (!url.isNullOrEmpty()) {
@@ -55,6 +78,30 @@ object YtDlp {
                 Logs.add("yt-dlp: مفيش رابط مع -f " + f)
             } catch (t: Throwable) {
                 Logs.add("yt-dlp -f " + f + " فشل: " + (t.message ?: "").take(140))
+            }
+        }
+        if (!triedUpdate) {
+            Logs.add("كل الصيغ فشلت — بنحدّث yt-dlp ونحاول تاني")
+            if (update(ctx, force = true)) {
+                for (f in formats) {
+                    try {
+                        val req = YoutubeDLRequest(webUrl)
+                        req.addOption("-g")
+                        req.addOption("-f", f)
+                        req.addOption("--no-playlist")
+                        req.addOption("--no-warnings")
+                        req.addOption("--no-check-certificates")
+                        req.addOption("--extractor-args", "youtube:player_client=android,ios,web_safari,tv")
+                        val res = YoutubeDL.getInstance().execute(req)
+                        val url = (res.out ?: "").lineSequence().map { it.trim() }.firstOrNull { it.startsWith("http") }
+                        if (!url.isNullOrEmpty()) {
+                            Logs.add("yt-dlp بعد التحديث: رابط جاهز (-f " + f + ")")
+                            return@withContext url
+                        }
+                    } catch (t: Throwable) {
+                        Logs.add("بعد التحديث -f " + f + " فشل: " + (t.message ?: "").take(120))
+                    }
+                }
             }
         }
         null

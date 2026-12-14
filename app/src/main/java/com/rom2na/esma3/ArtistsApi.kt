@@ -59,14 +59,16 @@ object ArtistsApi {
             try {
                 val body = Net.get("$base/channel/$channelId")
                 val arr = JSONObject(body).optJSONArray("relatedStreams") ?: continue
-                val out = ArrayList<Track>()
+                val pairs = ArrayList<Pair<Long, Track>>()
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
                     if (o.optString("type") != "stream") continue
-                    ytTrack(o)?.let { out.add(it) }
+                    val tr = ytTrack(o) ?: continue
+                    pairs.add(o.optLong("uploaded", 0L) to tr)
                 }
-                if (out.isNotEmpty()) {
-                    Logs.add("قناة $channelId -> ${out.size}")
+                if (pairs.isNotEmpty()) {
+                    val out = pairs.sortedByDescending { it.first }.map { it.second }
+                    Logs.add("قناة $channelId -> ${out.size} (الأحدث أولًا)")
                     return@withContext out
                 }
             } catch (t: Throwable) {
@@ -81,13 +83,14 @@ object ArtistsApi {
                     val enc = java.net.URLEncoder.encode(name, "UTF-8")
                     val body = Net.get("$base/search?q=$enc&filter=videos")
                     val arr = JSONObject(body).optJSONArray("items") ?: continue
-                    val out = ArrayList<Track>()
+                    val pairs = ArrayList<Pair<Long, Track>>()
                     for (i in 0 until arr.length()) {
                         val o = arr.optJSONObject(i) ?: continue
                         if (o.optString("type") != "stream") continue
-                        ytTrack(o)?.let { out.add(it) }
+                        val tr = ytTrack(o) ?: continue
+                        pairs.add(o.optLong("uploaded", 0L) to tr)
                     }
-                    if (out.isNotEmpty()) return@withContext out
+                    if (pairs.isNotEmpty()) return@withContext pairs.sortedByDescending { it.first }.map { it.second }
                 } catch (t: Throwable) {
                     Logs.add("بحث الفنان فشل: ${t.message}")
                 }
