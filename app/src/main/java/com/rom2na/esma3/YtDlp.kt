@@ -34,13 +34,13 @@ object YtDlp {
 
     @Synchronized
     fun update(ctx: Context, force: Boolean = false): Boolean {
-        val last = Store.ytdlUpdatedAt()
+        val last: Long = Store.ytdlUpdatedAt()
         val fresh = System.currentTimeMillis() - last < 6 * 3600_000L
         if (!force && fresh) return false
         return try {
             if (!init(ctx)) return false
             val st = YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel._STABLE)
-            Logs.add("تحديث yt-dlp: " + st.name)
+            Logs.add("تحديث yt-dlp: " + (st?.name ?: "?"))
             if (st == YoutubeDL.UpdateStatus.DONE || st == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) {
                 Store.setYtdlUpdatedAt(System.currentTimeMillis())
                 true

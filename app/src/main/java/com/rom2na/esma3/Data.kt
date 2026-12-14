@@ -194,6 +194,11 @@ object Store {
         prefs?.edit()?.putString("playlists", v)?.apply()
     }
 
+    fun ytdlUpdatedAt(): Long = prefs?.getLong("ytdlUpdatedAt", 0L) ?: 0L
+    fun setYtdlUpdatedAt(v: Long) {
+        prefs?.edit()?.putLong("ytdlUpdatedAt", v)?.apply()
+    }
+
     fun lang(): String = prefs?.getString("lang", "ar") ?: "ar"
     fun setLang(v: String) {
         prefs?.edit()?.putString("lang", v)?.apply()
