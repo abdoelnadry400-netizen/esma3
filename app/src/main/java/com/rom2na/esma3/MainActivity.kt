@@ -12,7 +12,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -193,6 +195,8 @@ fun Rom2naApp() {
     var tick by remember { mutableIntStateOf(0) }
     var trending by remember { mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var openPlaylist by remember { mutableStateOf("") }
+    var addTrack by remember { mutableStateOf<Track?>(null) }
 
     LaunchedEffect(Unit) {
         trending = Audius.trending()
@@ -221,14 +225,21 @@ fun Rom2naApp() {
     when (overlay) {
         1 -> { PlayerScreen(onClose = { overlay = 0 }, onChanged = { tick++ }); return }
         2 -> { DownloadsScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
-        3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
+        3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }, onOpenPlaylist = { n -> openPlaylist = n; overlay = 4 }); return }
+        4 -> { PlaylistScreen(openPlaylist, onBack = { overlay = 3 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
+    }
+
+    val addT = addTrack
+    if (addT != null) {
+        AddToPlaylistDialog(addT) { addTrack = null }
+        return
     }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(list, i); tick++ })
-                1 -> SearchScreen(onPlay = { list, i -> PlayerConn.playList(list, i); tick++ })
+                0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(list, i); tick++ }, onLong = { addTrack = it })
+                1 -> SearchScreen(onPlay = { list, i -> PlayerConn.playList(list, i); tick++ }, onLong = { addTrack = it })
                 2 -> SettingsScreen()
                 else -> AboutScreen()
             }
@@ -241,7 +252,7 @@ fun Rom2naApp() {
 }
 
 @Composable
-fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, onPlay: (List<Track>, Int) -> Unit) {
+fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
     var favs by remember { mutableStateOf(Store.favorites()) }
     var recent by remember { mutableStateOf(Store.recent()) }
     var downloads by remember { mutableStateOf(Store.downloads()) }
@@ -281,7 +292,7 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
         if (recent.isNotEmpty()) {
             item { SectionTitle(t("اتشغلت مؤخرًا", "Recently played")) }
             items(recent.take(6)) { t ->
-                TrackRow(t, onPlay = { onPlay(recent, recent.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
+                TrackRow(t, onPlay = { onPlay(recent, recent.indexOf(t)) }, onFavChanged = { favs = Store.favorites() }, onLong = { onLong(t) })
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -292,21 +303,21 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
             item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("مفيش نتايج. اتأكد من النت وجرّب تاني.", "No results. Check your connection and try again."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
         } else {
             items(trending) { t ->
-                TrackRow(t, onPlay = { onPlay(trending, trending.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
+                TrackRow(t, onPlay = { onPlay(trending, trending.indexOf(t)) }, onFavChanged = { favs = Store.favorites() }, onLong = { onLong(t) })
                 Spacer(Modifier.height(8.dp))
             }
         }
         if (favs.isNotEmpty()) {
             item { SectionTitle(t("المفضلة", "Favorites")) }
             items(favs.take(6)) { t ->
-                TrackRow(t, onPlay = { onPlay(favs, favs.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
+                TrackRow(t, onPlay = { onPlay(favs, favs.indexOf(t)) }, onFavChanged = { favs = Store.favorites() }, onLong = { onLong(t) })
                 Spacer(Modifier.height(8.dp))
             }
         }
         if (downloads.isNotEmpty()) {
             item { SectionTitle(t("أحدث التنزيلات", "Latest downloads")) }
             items(downloads.take(6)) { t ->
-                TrackRow(t, onPlay = { onPlay(downloads, downloads.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
+                TrackRow(t, onPlay = { onPlay(downloads, downloads.indexOf(t)) }, onFavChanged = { favs = Store.favorites() }, onLong = { onLong(t) })
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -326,7 +337,7 @@ fun SectionTitle(text: String) {
 }
 
 @Composable
-fun SearchScreen(onPlay: (List<Track>, Int) -> Unit) {
+fun SearchScreen(onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
     var q by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -392,7 +403,7 @@ fun SearchScreen(onPlay: (List<Track>, Int) -> Unit) {
             searched && results.isEmpty() -> Text(t("مفيش نتايج. جرّب اسم تاني.", "No results. Try another name."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
             else -> LazyColumn {
                 items(results) { t ->
-                    TrackRow(t, onPlay = { onPlay(results, results.indexOf(t)) }, onFavChanged = {})
+                    TrackRow(t, onPlay = { onPlay(results, results.indexOf(t)) }, onFavChanged = {}, onLong = { onLong(t) })
                     Spacer(Modifier.height(8.dp))
                 }
             }
@@ -451,7 +462,9 @@ fun PlayerScreen(onClose: () -> Unit, onChanged: () -> Unit) {
             Text(fmt(pos), color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
             Text(fmt(dur), color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(6.dp))
+        VolumeRow()
+        Spacer(Modifier.height(12.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(34.dp)).background(kCard).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -474,7 +487,33 @@ fun fmt(ms: Long): String {
 }
 
 @Composable
-fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
+fun VolumeRow() {
+    val ctx = LocalContext.current
+    val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager }
+    var vol by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        vol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconVolume(kMuted)
+        Spacer(Modifier.width(8.dp))
+        Slider(
+            value = vol,
+            onValueChange = { v ->
+                vol = v
+                val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (v * max).toInt().coerceIn(0, max), 0)
+            },
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(thumbColor = kInk, activeTrackColor = kInk, inactiveTrackColor = Color(0xFF333333)),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () -> Unit = {}) {
     val ctx = LocalContext.current
     var fav by remember { mutableStateOf(Store.isFavorite(t.id)) }
     val dl = DlState.progress[t.id]
@@ -484,7 +523,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
             .height(76.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(kCard)
-            .clickable { onPlay() }
+            .combinedClickable(onClick = { onPlay() }, onLongClick = { onLong() })
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

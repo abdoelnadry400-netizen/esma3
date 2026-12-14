@@ -359,3 +359,24 @@ fun IconCheck(color: Color) {
         drawLine(color, Offset(size.width * 0.42f, size.height * 0.76f), Offset(size.width * 0.82f, size.height * 0.26f), strokeWidth = 2.0f, cap = StrokeCap.Round)
     }
 }
+
+@Composable
+fun IconVolume(color: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val w = 1.8f
+        val p = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.38f)
+            lineTo(size.width * 0.3f, size.height * 0.38f)
+            lineTo(size.width * 0.5f, size.height * 0.2f)
+            lineTo(size.width * 0.5f, size.height * 0.8f)
+            lineTo(size.width * 0.3f, size.height * 0.62f)
+            lineTo(size.width * 0.12f, size.height * 0.62f)
+            close()
+        }
+        drawPath(p, color)
+        drawArc(color, startAngle = -50f, sweepAngle = 100f, useCenter = false,
+            topLeft = Offset(size.width * 0.45f, size.height * 0.28f),
+            size = Size(size.width * 0.4f, size.height * 0.44f),
+            style = Stroke(width = w, cap = StrokeCap.Round))
+    }
+}

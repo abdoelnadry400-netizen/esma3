@@ -239,13 +239,14 @@ fun DownloadsScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
 }
 
 @Composable
-fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
+fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onOpenPlaylist: (String) -> Unit) {
     val ctx = LocalContext.current
     var sort by remember { mutableIntStateOf(0) }
     var favs by remember { mutableStateOf(Store.favorites()) }
     var hist by remember { mutableStateOf(Store.recent()) }
     var dls by remember { mutableStateOf(Store.downloads()) }
     var device by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var playlists by remember { mutableStateOf(Playlists.all()) }
 
     LaunchedEffect(sort) {
         (ctx as? MainActivity)?.askAudioPermission()
@@ -274,6 +275,39 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn {
+            item { SectionTitle(t("قوائم التشغيل", "Playlists") + " (${playlists.size})") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp)).background(kPill).clickable {
+                            Playlists.create(Playlists.nextName())
+                            playlists = Playlists.all()
+                        }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text(t("+ جديدة", "+ New"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            items(playlists) { p ->
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(20.dp)).background(kCard)
+                        .clickable { onOpenPlaylist(p.first) }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(p.first, color = kInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("${p.second.size}", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape).background(kCard2).clickable {
+                            Playlists.delete(p.first)
+                            playlists = Playlists.all()
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { IconTrash(kMuted) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             if (favs.isNotEmpty()) {
                 item { SectionTitle(t("المفضلة", "Favorites") + " (${favs.size})") }
                 items(sorted(favs)) { t ->

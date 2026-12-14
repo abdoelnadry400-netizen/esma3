@@ -180,6 +180,11 @@ object Store {
         write("dl", list)
     }
 
+    fun rawPlaylists(): String = prefs?.getString("playlists", "[]") ?: "[]"
+    fun setRawPlaylists(v: String) {
+        prefs?.edit()?.putString("playlists", v)?.apply()
+    }
+
     fun lang(): String = prefs?.getString("lang", "ar") ?: "ar"
     fun setLang(v: String) {
         prefs?.edit()?.putString("lang", v)?.apply()
