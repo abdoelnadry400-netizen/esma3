@@ -50,7 +50,9 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            val abis = (System.getenv("ABI_LIST") ?: "arm64-v8a,armeabi-v7a")
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            include(*(if (abis.isEmpty()) listOf("arm64-v8a", "armeabi-v7a") else abis).toTypedArray())
             isUniversalApk = false
         }
     }
