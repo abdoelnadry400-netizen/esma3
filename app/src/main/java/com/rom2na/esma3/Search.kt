@@ -22,10 +22,11 @@ import kotlinx.coroutines.delay
 
 /// البحث في كل المصادر: يوتيوب + ساوند كلاود + Audius، مع فلتر لكل مصدر.
 @Composable
-fun SearchScreen(initialQuery: String = "", onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
+fun SearchScreen(initialQuery: String = "", onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit, onOpenArtist: (Artist) -> Unit = {}) {
     var q by remember { mutableStateOf("") }
     var filter by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var artists by remember { mutableStateOf<List<Artist>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
 
@@ -37,12 +38,18 @@ fun SearchScreen(initialQuery: String = "", onPlay: (List<Track>, Int) -> Unit, 
         val query = q.trim()
         if (query.length < 2) {
             results = emptyList()
+            artists = emptyList()
             searched = false
             loading = false
             return@LaunchedEffect
         }
         delay(650)
         loading = true
+        val art = ArrayList<Artist>()
+        if (filter == 0 || filter == 1) art.addAll(ArtistsApi.youtubeArtists(query))
+        if (filter == 0 || filter == 2) art.addAll(ArtistsApi.soundcloudArtists(query))
+        if (filter == 0 || filter == 3) art.addAll(ArtistsApi.audiusArtists(query))
+        artists = art
         val out = ArrayList<Track>()
         if (filter == 0 || filter == 1) out.addAll(YouTube.search(query))
         if (filter == 0 || filter == 2) out.addAll(SoundCloud.search(query))
@@ -94,6 +101,9 @@ fun SearchScreen(initialQuery: String = "", onPlay: (List<Track>, Int) -> Unit, 
             loading -> Text(t("بيدوّر...", "Searching..."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
             searched && results.isEmpty() -> Text(t("مفيش نتايج. جرّب اسم تاني.", "No results. Try another name."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
             else -> LazyColumn {
+                if (artists.isNotEmpty()) {
+                    item { ArtistRow(artists) { onOpenArtist(it) } }
+                }
                 items(results) { tr ->
                     TrackRow(
                         tr,

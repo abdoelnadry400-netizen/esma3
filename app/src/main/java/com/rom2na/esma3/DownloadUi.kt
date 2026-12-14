@@ -46,8 +46,9 @@ fun startDownloadAny(ctx: android.content.Context, t: Track, video: Boolean): Bo
 @Composable
 fun DownloadChoiceDialog(t: Track, onDone: () -> Unit) {
     val ctx = LocalContext.current
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onDone() }) {
     Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xCC000000)).clickable { onDone() },
+        Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -80,5 +81,6 @@ fun DownloadChoiceDialog(t: Track, onDone: () -> Unit) {
                 Text(t("فيديو (mp4)", "Video (mp4)"), color = kInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
             }
         }
+    }
     }
 }

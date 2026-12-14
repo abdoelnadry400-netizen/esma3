@@ -51,7 +51,7 @@ object Net {
 
 /// يوتيوب: بحث عن طريق Piped (واجهة يوتيوب بدون مفاتيح)، والتشغيل/التنزيل بـyt-dlp على الجهاز.
 object YouTube {
-    private val instances = listOf(
+    val instances = listOf(
         "https://api.piped.private.coffee",
         "https://pipedapi.kavin.rocks",
         "https://pipedapi.adminforge.de",
@@ -148,6 +148,8 @@ object SoundCloud {
             null
         }
     }
+
+    fun clientIdPublic(): String? = cid()
 
     @Synchronized
     private fun cid(): String? {

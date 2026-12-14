@@ -274,9 +274,10 @@ fun Rom2naApp() {
     var openPlaylist by remember { mutableStateOf("") }
     var addTrack by remember { mutableStateOf<Track?>(null) }
     var presetQuery by remember { mutableStateOf("") }
+    var openArtist by remember { mutableStateOf<Artist?>(null) }
 
     LaunchedEffect(Unit) {
-        trending = Audius.trending()
+        trending = ArtistsApi.freshArabic()
         loading = false
     }
 
@@ -304,6 +305,13 @@ fun Rom2naApp() {
         2 -> { DownloadsScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }); return }
         3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }, onOpenPlaylist = { n -> openPlaylist = n; overlay = 4 }); return }
         4 -> { PlaylistScreen(openPlaylist, onBack = { overlay = 3 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }); return }
+        5 -> {
+            val ar = openArtist
+            if (ar != null) {
+                ArtistScreen(ar, onBack = { overlay = 1 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }, onLong = { addTrack = it })
+                return
+            }
+        }
     }
 
     val addT = addTrack
@@ -316,7 +324,7 @@ fun Rom2naApp() {
         Box(Modifier.weight(1f)) {
             when (tab) {
                 0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(ctx, list, i); tick++ }, onLong = { addTrack = it }, onCategory = { presetQuery = it; tab = 1 })
-                1 -> SearchScreen(initialQuery = presetQuery, onPlay = { list, i -> PlayerConn.playList(ctx, list, i); tick++ }, onLong = { addTrack = it })
+                1 -> SearchScreen(initialQuery = presetQuery, onPlay = { list, i -> PlayerConn.playList(ctx, list, i); tick++ }, onLong = { addTrack = it }, onOpenArtist = { openArtist = it; overlay = 5 })
                 2 -> SettingsScreen()
                 else -> AboutScreen()
             }
