@@ -40,9 +40,9 @@ private const val P_CHEV = "M14.2 6.5L8.7 12l5.5 5.5"
 private const val P_SHARE = "M12 15.5V4.2 M8.4 7.6L12 4l3.6 3.6 M5.5 13.5v5.2c0 .7.6 1.3 1.3 1.3h10.4c.7 0 1.3-.6 1.3-1.3v-5.2"
 
 @Composable
-fun PathIcon(data: String, color: Color, size: Dp = 19.dp, stroke: Float = 1.6f) {
-    Canvas(Modifier.size(size)) {
-        val k = size.toPx() / 24f
+fun PathIcon(data: String, color: Color, sz: Dp = 19.dp, stroke: Float = 1.6f) {
+    Canvas(Modifier.size(sz)) {
+        val k = sz.toPx() / 24f
         val p = PathParser().parsePathString(data).toPath()
         scale(k, k, pivot = Offset.Zero) {
             drawPath(p, color, style = Stroke(width = stroke, cap = StrokeCap.Round))

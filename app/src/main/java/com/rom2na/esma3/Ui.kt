@@ -361,13 +361,14 @@ fun IconCheck(color: Color) {
 }
 
 @Composable
-fun IconNote(color: Color, size: Dp = 18.dp) {
-    Canvas(Modifier.size(size)) {
-        val w = size.toPx() * 0.1f
-        drawCircle(color, radius = size.width * 0.1f, center = Offset(size.width * 0.3f, size.height * 0.74f))
-        drawLine(color, Offset(size.width * 0.39f, size.height * 0.72f), Offset(size.width * 0.39f, size.height * 0.2f), strokeWidth = w, cap = StrokeCap.Round)
-        drawLine(color, Offset(size.width * 0.39f, size.height * 0.2f), Offset(size.width * 0.82f, size.height * 0.31f), strokeWidth = w, cap = StrokeCap.Round)
-        drawLine(color, Offset(size.width * 0.82f, size.height * 0.31f), Offset(size.width * 0.82f, size.height * 0.64f), strokeWidth = w, cap = StrokeCap.Round)
+fun IconNote(color: Color, sz: Dp = 18.dp) {
+    Canvas(Modifier.size(sz)) {
+        val px = sz.toPx()
+        val w = px * 0.1f
+        drawCircle(color, radius = px * 0.1f, center = Offset(px * 0.3f, px * 0.74f))
+        drawLine(color, Offset(px * 0.39f, px * 0.72f), Offset(px * 0.39f, px * 0.2f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(px * 0.39f, px * 0.2f), Offset(px * 0.82f, px * 0.31f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(px * 0.82f, px * 0.31f), Offset(px * 0.82f, px * 0.64f), strokeWidth = w, cap = StrokeCap.Round)
     }
 }
 
