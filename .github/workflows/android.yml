@@ -24,7 +24,8 @@ jobs:
           name: apk-debug
           path: app/build/outputs/apk/debug/*.apk
       - name: Screenshots on emulator
-        # الرَنَر مافيهوش KVM، فبنشغّل المحاكي بـ TCG (محاكاة برمجية) بدل الأجهزة.
+        # المحاكي هنا بطيء جدًا (مفيش KVM) وبيولّد ANR من سيستم أندرويد، فبنشغّله يدوي بس.
+        if: github.event_name == 'workflow_dispatch'
         env:
           ANDROID_I_WANT_MY_TCG: yes
         uses: ReactiveCircus/android-emulator-runner@v2
