@@ -51,7 +51,7 @@ fun SearchScreen(initialQuery: String = "", onPlay: (List<Track>, Int) -> Unit, 
         if (filter == 0 || filter == 3) art.addAll(ArtistsApi.audiusArtists(query))
         artists = art
         val out = ArrayList<Track>()
-        if (filter == 0 || filter == 1) out.addAll(YouTube.search(query))
+        if (filter == 0 || filter == 1) out.addAll(Np.search(query))
         if (filter == 0 || filter == 2) out.addAll(SoundCloud.search(query))
         if (filter == 0 || filter == 3) out.addAll(Audius.search(query))
         results = out

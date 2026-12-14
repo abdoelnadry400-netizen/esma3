@@ -26,6 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+/// خطاف لقطات الشاشة في الاختبار الآلي — مش بيشتغل في التشغيل العادي.
+object Shot {
+    var capsule = false
+    var used = false
+}
+
 /// تنزيل أي مصدر: Audius عن طريق DownloadManager، ويوتيوب/ساوند كلاود بـyt-dlp على الجهاز.
 fun startDownloadAny(ctx: android.content.Context, t: Track, video: Boolean): Boolean {
     if (t.source == "audius") return Downloads.start(ctx, t)
@@ -34,7 +40,12 @@ fun startDownloadAny(ctx: android.content.Context, t: Track, video: Boolean): Bo
     DlState.scope.launch {
         val name = t.artist + " - " + t.title
         val cb: (Int) -> Unit = { p -> main.post { DlState.progress[t.id] = p } }
-        val uri = if (video) {
+        val uri = if (t.source == "youtube") {
+            // يوتيوب: NewPipeExtractor الأول، وyt-dlp احتياطي
+            Np.download(ctx.applicationContext, t, video, cb)
+                ?: if (video) YtDlp.downloadVideo(ctx.applicationContext, t.webUrl, name, cb)
+                else YtDlp.downloadAudio(ctx.applicationContext, t.webUrl, name, cb)
+        } else if (video) {
             YtDlp.downloadVideo(ctx.applicationContext, t.webUrl, name, cb)
         } else {
             YtDlp.downloadAudio(ctx.applicationContext, t.webUrl, name, cb)
@@ -82,8 +93,8 @@ fun DownloadCapsule(onAudio: () -> Unit, onVideo: () -> Unit, onDismiss: () -> U
     ) {
         Row(
             Modifier
-                .shadow(14.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp))
+                .shadow(14.dp, RoundedCornerShape(percent = 50))
+                .clip(RoundedCornerShape(percent = 50))
                 .background(kCard)
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -99,7 +110,7 @@ fun DownloadCapsule(onAudio: () -> Unit, onVideo: () -> Unit, onDismiss: () -> U
 private fun CapsuleOption(label: String, filled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(percent = 50))
             .background(if (filled) Color(0xFFEFEFEF) else Color.Transparent)
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 10.dp),

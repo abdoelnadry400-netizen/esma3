@@ -160,8 +160,11 @@ object PlayerConn {
             val url: String? = when {
                 t.localPath.isNotEmpty() -> t.localPath
                 t.source == "youtube" -> {
-                    val viaYt = YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
-                    viaYt ?: YouTube.streamUrl(t.id.removePrefix("yt:"))
+                    // NewPipeExtractor الأول (بيتعامل مع PO token)، وبعده yt-dlp، وأخيرًا Piped
+                    val viaNp = Np.stream(t.webUrl, video)
+                    viaNp
+                        ?: YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
+                        ?: YouTube.streamUrl(t.id.removePrefix("yt:"))
                 }
                 t.source == "soundcloud" -> {
                     val direct = if (video) null else SoundCloud.streamUrl(t.id.removePrefix("sc:"))
@@ -274,6 +277,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Logs.add("app start")
         Store.init(this)
+        Shot.capsule = intent?.getStringExtra("shot") == "capsule"
         Lang.set(Store.lang())
         PlayerConn.connect(this)
         Thread { YtDlp.init(this) }.start()
@@ -332,6 +336,10 @@ fun Rom2naApp() {
     }
 
     LaunchedEffect(Unit) {
+        if (Shot.capsule) {
+            presetQuery = "amr diab"
+            tab = 1
+        }
         trending = ArtistsApi.freshArabic()
         loading = false
     }
@@ -780,6 +788,12 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
                     dl == -1 -> IconDownload(Color(0xFFB00020))
                     dl >= 100 -> IconCheck(kInk)
                     else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
+                }
+                LaunchedEffect(Unit) {
+                    if (Shot.capsule && !Shot.used) {
+                        Shot.used = true
+                        askDl = true
+                    }
                 }
                 if (askDl) {
                     DownloadCapsule(
