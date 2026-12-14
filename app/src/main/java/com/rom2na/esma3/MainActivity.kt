@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -60,6 +61,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 val kPage = Color(0xFF0F0F0F)
@@ -115,13 +119,78 @@ object PlayerConn {
         }
     }
 
-    fun playList(list: List<Track>, index: Int) {
+    @Volatile
+    var isVideo = false
+        private set
+
+    @Volatile
+    var currentTrack: Track? = null
+        private set
+
+    /// تشغيل أغنية واحدة: يوتيوب/ساوند كلاود بيتحلّوا بـyt-dlp على الجهاز.
+    fun play(ctx: Context, t: Track, video: Boolean = false) {
         val c = controller
         if (c == null) {
             Logs.add("المشغل لسه مش جاهز")
             return
         }
-        val items = list.map { t ->
+        DlState.scope.launch {
+            val url: String? = when {
+                t.localPath.isNotEmpty() -> t.localPath
+                t.source == "youtube" -> YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
+                t.source == "soundcloud" -> {
+                    val direct = if (video) null else SoundCloud.streamUrl(t.id.removePrefix("sc:"))
+                    direct ?: YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
+                }
+                else -> Audius.streamUrl(t.id)
+            }
+            withContext(Dispatchers.Main) {
+                if (url.isNullOrEmpty()) {
+                    Logs.add("تعذّر تشغيل «${t.title}» — المصدر مردّش رابط")
+                    isVideo = false
+                    return@withContext
+                }
+                isVideo = video && t.source != "audius"
+                currentTrack = t
+                val item = MediaItem.Builder()
+                    .setUri(Uri.parse(url))
+                    .setMediaId(t.id)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(t.title)
+                            .setArtist(t.artist)
+                            .setArtworkUri(if (t.thumb.isNotEmpty()) Uri.parse(t.thumb) else null)
+                            .build()
+                    )
+                    .build()
+                c.setMediaItem(item)
+                c.prepare()
+                c.play()
+                Store.addRecent(t)
+            }
+        }
+    }
+
+    /// تشغيل من قائمة: لو الأغنية محتاجة استخراج بنشغّلها لوحدها، وإلا بنحط القائمة كلها.
+    fun playList(ctx: Context, list: List<Track>, index: Int) {
+        val c = controller
+        if (c == null) {
+            Logs.add("المشغل لسه مش جاهز")
+            return
+        }
+        val tapped = list.getOrNull(index) ?: return
+        val needsExtract = tapped.localPath.isEmpty() && (tapped.source == "youtube" || tapped.source == "soundcloud")
+        if (needsExtract) {
+            play(ctx, tapped, video = tapped.source == "youtube")
+            return
+        }
+        val direct = list.filter { it.localPath.isNotEmpty() || it.source == "audius" }
+        val idx = direct.indexOfFirst { it.id == tapped.id }.coerceAtLeast(0)
+        if (direct.isEmpty()) {
+            play(ctx, tapped)
+            return
+        }
+        val items = direct.map { t ->
             MediaItem.Builder()
                 .setUri(if (t.localPath.isNotEmpty()) Uri.parse(t.localPath) else Uri.parse(Audius.streamUrl(t.id)))
                 .setMediaId(t.id)
@@ -134,10 +203,12 @@ object PlayerConn {
                 )
                 .build()
         }
-        c.setMediaItems(items, index.coerceIn(0, items.size - 1), 0L)
+        isVideo = false
+        currentTrack = tapped
+        c.setMediaItems(items, idx, 0L)
         c.prepare()
         c.play()
-        Store.addRecent(list[index.coerceIn(0, list.size - 1)])
+        Store.addRecent(tapped)
     }
 
     fun toggle() {
@@ -180,6 +251,7 @@ class MainActivity : ComponentActivity() {
         Store.init(this)
         Lang.set(Store.lang())
         PlayerConn.connect(this)
+        Thread { YtDlp.init(this) }.start()
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (Lang.isAr()) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Box(Modifier.fillMaxSize().background(kPage)) { Rom2naApp() }
@@ -190,6 +262,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Rom2naApp() {
+    val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
     var overlay by remember { mutableIntStateOf(0) }
     var tick by remember { mutableIntStateOf(0) }
@@ -197,6 +270,7 @@ fun Rom2naApp() {
     var loading by remember { mutableStateOf(true) }
     var openPlaylist by remember { mutableStateOf("") }
     var addTrack by remember { mutableStateOf<Track?>(null) }
+    var presetQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         trending = Audius.trending()
@@ -224,9 +298,9 @@ fun Rom2naApp() {
 
     when (overlay) {
         1 -> { PlayerScreen(onClose = { overlay = 0 }, onChanged = { tick++ }); return }
-        2 -> { DownloadsScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
-        3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }, onOpenPlaylist = { n -> openPlaylist = n; overlay = 4 }); return }
-        4 -> { PlaylistScreen(openPlaylist, onBack = { overlay = 3 }, onPlay = { l, i -> PlayerConn.playList(l, i); tick++ }); return }
+        2 -> { DownloadsScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }); return }
+        3 -> { LibraryScreen(onBack = { overlay = 0 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }, onOpenPlaylist = { n -> openPlaylist = n; overlay = 4 }); return }
+        4 -> { PlaylistScreen(openPlaylist, onBack = { overlay = 3 }, onPlay = { l, i -> PlayerConn.playList(ctx, l, i); tick++ }); return }
     }
 
     val addT = addTrack
@@ -238,8 +312,8 @@ fun Rom2naApp() {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(list, i); tick++ }, onLong = { addTrack = it })
-                1 -> SearchScreen(onPlay = { list, i -> PlayerConn.playList(list, i); tick++ }, onLong = { addTrack = it })
+                0 -> HomeScreen(trending, loading, onOpen = { overlay = it }, onPlay = { list, i -> PlayerConn.playList(ctx, list, i); tick++ }, onLong = { addTrack = it }, onCategory = { presetQuery = it; tab = 1 })
+                1 -> SearchScreen(initialQuery = presetQuery, onPlay = { list, i -> PlayerConn.playList(ctx, list, i); tick++ }, onLong = { addTrack = it })
                 2 -> SettingsScreen()
                 else -> AboutScreen()
             }
@@ -252,7 +326,7 @@ fun Rom2naApp() {
 }
 
 @Composable
-fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
+fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit, onCategory: (String) -> Unit) {
     var favs by remember { mutableStateOf(Store.favorites()) }
     var recent by remember { mutableStateOf(Store.recent()) }
     var downloads by remember { mutableStateOf(Store.downloads()) }
@@ -285,6 +359,26 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
                         Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(3) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) { Text(t("المكتبة", "Library"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                }
+                Spacer(Modifier.height(12.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf(
+                        t("مصري", "Egyptian"),
+                        t("راب مصري", "Egyptian rap"),
+                        t("مهرجانات", "Mahraganat"),
+                        t("طرب", "Tarab"),
+                        t("قرآن", "Quran"),
+                        t("أذكار", "Adhkar"),
+                        t("أطفال", "Kids"),
+                    )) { cat ->
+                        Box(
+                            Modifier.clip(RoundedCornerShape(18.dp)).background(kCard2)
+                                .clickable { onCategory(cat) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(cat, color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -337,7 +431,7 @@ fun SectionTitle(text: String) {
 }
 
 @Composable
-fun SearchScreen(onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
+fun SearchScreenLegacy(onPlay: (List<Track>, Int) -> Unit, onLong: (Track) -> Unit) {
     var q by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -444,11 +538,38 @@ fun PlayerScreen(onClose: () -> Unit, onChanged: () -> Unit) {
             Text(t("بيتشغّل الآن", "Now playing"), color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
         }
         Spacer(Modifier.height(24.dp))
-        AsyncImage(
-            model = art,
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(kCard),
-        )
+        var videoOn by remember { mutableStateOf(true) }
+        val isVideoNow = PlayerConn.isVideo
+        if (isVideoNow && videoOn && c != null) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { cx ->
+                    androidx.media3.ui.PlayerView(cx).apply {
+                        player = c
+                        useController = false
+                        setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).background(kCard),
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { videoOn = false }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) { Text(t("صوت بس", "Audio only"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+        } else {
+            AsyncImage(
+                model = art,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(kCard),
+            )
+            if (isVideoNow) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { videoOn = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) { Text(t("عرض الفيديو", "Show video"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+            }
+        }
         Spacer(Modifier.height(22.dp))
         Text(title, color = kInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Text(artist, color = kMuted, fontSize = 13.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -517,6 +638,12 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
     val ctx = LocalContext.current
     var fav by remember { mutableStateOf(Store.isFavorite(t.id)) }
     val dl = DlState.progress[t.id]
+    var askDl by remember { mutableStateOf(false) }
+    val srcLabel = when (t.source) {
+        "youtube" -> "YouTube"
+        "soundcloud" -> "SoundCloud"
+        else -> "Audius"
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -537,7 +664,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
+                t.artist + " · " + srcLabel, color = kMuted, fontSize = 11.sp, fontFamily = Tajawal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -546,10 +673,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
         if (t.downloadable) {
             Box(
                 Modifier.size(32.dp).clip(CircleShape).background(kCard2).clickable {
-                    if (dl == null || dl == -1) {
-                        val ok = Downloads.start(ctx, t)
-                        Toast.makeText(ctx, if (ok) t("بدأ التنزيل", "Download started") else t("مش قادر أنزّلها", "Cannot download this one"), Toast.LENGTH_SHORT).show()
-                    }
+                    if (dl == null || dl == -1) askDl = true
                 },
                 contentAlignment = Alignment.Center,
             ) {
@@ -571,6 +695,9 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
             },
             contentAlignment = Alignment.Center,
         ) { IconHeart(if (fav) kInk else kMuted) }
+    }
+    if (askDl) {
+        DownloadChoiceDialog(t) { askDl = false }
     }
 }
 

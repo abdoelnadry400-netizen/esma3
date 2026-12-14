@@ -41,6 +41,9 @@ object Playlists {
                             thumb = x.optString("thumb"),
                             downloadable = x.optBoolean("downloadable", false),
                             localPath = x.optString("localPath"),
+                            source = x.optString("source").ifEmpty { "audius" },
+                            webUrl = x.optString("webUrl"),
+                            video = x.optBoolean("video", false),
                         )
                     )
                 }
@@ -60,6 +63,7 @@ object Playlists {
                     JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist)
                         .put("duration", t.duration).put("thumb", t.thumb)
                         .put("downloadable", t.downloadable).put("localPath", t.localPath)
+                        .put("source", t.source).put("webUrl", t.webUrl).put("video", t.video)
                 )
             }
             arr.put(JSONObject().put("name", p.first).put("tracks", ta))

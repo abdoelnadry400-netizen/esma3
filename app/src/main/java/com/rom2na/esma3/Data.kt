@@ -16,6 +16,9 @@ data class Track(
     val thumb: String,
     val downloadable: Boolean = false,
     val localPath: String = "",
+    val source: String = "audius",
+    val webUrl: String = "",
+    val video: Boolean = false,
 )
 
 /// مصدر مفتوح ومرخّص: Audius (بحث + بث + تنزيل للمسموح).
@@ -117,6 +120,9 @@ object Store {
                         thumb = o.optString("thumb"),
                         downloadable = o.optBoolean("downloadable", false),
                         localPath = o.optString("localPath"),
+                        source = o.optString("source").ifEmpty { "audius" },
+                        webUrl = o.optString("webUrl"),
+                        video = o.optBoolean("video", false),
                     )
                 )
             }
@@ -137,6 +143,9 @@ object Store {
                     .put("thumb", it.thumb)
                     .put("downloadable", it.downloadable)
                     .put("localPath", it.localPath)
+                    .put("source", it.source)
+                    .put("webUrl", it.webUrl)
+                    .put("video", it.video)
             )
         }
         prefs?.edit()?.putString(key, arr.toString())?.apply()
