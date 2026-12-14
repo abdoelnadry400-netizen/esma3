@@ -34,32 +34,32 @@ object YtDlp {
     /// بيرجع رابط صوت (أو فيديو mp4) مباشر يشتغل على ExoPlayer.
     suspend fun mediaUrl(ctx: Context, webUrl: String, video: Boolean = false): String? = withContext(Dispatchers.IO) {
         if (!init(ctx)) return@withContext null
-        try {
-            val req = YoutubeDLRequest(webUrl)
-            if (video) {
-                req.addOption("-f", "best[ext=mp4][height<=720]/best[ext=mp4]/best")
-            } else {
-                req.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
-            }
-            req.addOption("--no-playlist")
-            req.addOption("--no-warnings")
-            val res = YoutubeDL.getInstance().execute(req)
-            val line = (res.out ?: "").lineSequence().map { it.trim() }
-                .firstOrNull { it.startsWith("http") }
-            if (line.isNullOrEmpty()) {
-                Logs.add("yt-dlp: مفيش رابط صوت لـ ${webUrl.take(50)}")
-                null
-            } else {
-                Logs.add("yt-dlp: رابط الصوت جاهز")
-                line
-            }
-        } catch (t: Throwable) {
-            Logs.add("yt-dlp فشل في الاستخراج: ${t.message}")
-            null
+        val formats = if (video) {
+            listOf("best[ext=mp4][height<=720]/best", "best", "18/best")
+        } else {
+            listOf("bestaudio/best", "140/best", "best")
         }
+        for (f in formats) {
+            try {
+                val req = YoutubeDLRequest(webUrl)
+                req.addOption("-g")
+                req.addOption("-f", f)
+                req.addOption("--no-playlist")
+                req.addOption("--no-warnings")
+                val res = YoutubeDL.getInstance().execute(req)
+                val url = (res.out ?: "").lineSequence().map { it.trim() }.firstOrNull { it.startsWith("http") }
+                if (!url.isNullOrEmpty()) {
+                    Logs.add("yt-dlp: رابط جاهز (-f " + f + ")")
+                    return@withContext url
+                }
+                Logs.add("yt-dlp: مفيش رابط مع -f " + f)
+            } catch (t: Throwable) {
+                Logs.add("yt-dlp -f " + f + " فشل: " + (t.message ?: "").take(140))
+            }
+        }
+        null
     }
 
-    /// بينزّل الصوت ويحفظه في مجلد الموسيقى على الجهاز، وبيرجع content:// للتشغيل أوفلاين.
     suspend fun downloadVideo(
         ctx: Context,
         webUrl: String,
@@ -109,6 +109,7 @@ object YtDlp {
         val out = File(tmpDir, "$base.m4a")
         try {
             val req = YoutubeDLRequest(webUrl)
+            req.addOption("-f", "bestaudio/best")
             req.addOption("-x")
             req.addOption("--audio-format", "m4a")
             req.addOption("--audio-quality", "0")

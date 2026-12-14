@@ -8,6 +8,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: "1.0.${{ github.run_number }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,14 +20,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rom2na.jks"
+          ls -la "$RUNNER_TEMP/rom2na.jks"
+      - name: Build signed release APKs
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/rom2na.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+      - name: Show signing certificate
+        run: |
+          for f in app/build/outputs/apk/release/*.apk; do
+            echo "== $f"
+            keytool -printcert -jarfile "$f" | head -20
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: apk-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: apk-release
+          path: app/build/outputs/apk/release/*.apk
       - name: Screenshots on emulator
-        # المحاكي هنا بطيء جدًا (مفيش KVM) وبيولّد ANR من سيستم أندرويد، فبنشغّله يدوي بس.
         if: github.event_name == 'workflow_dispatch'
         env:
           ANDROID_I_WANT_MY_TCG: yes
@@ -46,69 +65,12 @@ jobs:
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put global verifier_verify_adb_installs 0 || true
-            for i in 1 2 3; do adb install -r --no-streaming app/build/outputs/apk/debug/app-debug.apk && break; echo install-retry; sleep 20; done
+            adb install -r --no-streaming app/build/outputs/apk/release/app-arm64-v8a-release.apk || adb install -r --no-streaming app/build/outputs/apk/release/*.apk
             adb shell pm grant com.rom2na.esma3 android.permission.READ_EXTERNAL_STORAGE || true
-            adb shell pm grant com.rom2na.esma3 android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.rom2na.esma3/.MainActivity
-            sleep 25
-            for i in $(seq 1 40); do f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "waitfocus=$f"; [ "$f" != "0" ] && break; sleep 5; done
-            sleep 35
+            sleep 60
             mkdir -p shots
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
             adb exec-out screencap -p > shots/01_home.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 405 1800
-            sleep 8
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/02_search_empty.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 540 175
-            sleep 4
-            adb shell input text "amr"
-            sleep 12
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/03_search_results.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 540 441
-            sleep 12
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/04_playing_mini.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 540 1613
-            sleep 8
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/05_player.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 1000 147
-            sleep 5
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 675 1800
-            sleep 8
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/06_settings.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 945 1800
-            sleep 8
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/07_about.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 135 1800
-            sleep 6
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 824 222
-            sleep 10
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/08_library.png
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 1000 147
-            sleep 5
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); echo "focus=$f"; if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 4; fi; f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell am start -n com.rom2na.esma3/.MainActivity; sleep 30; fi
-            adb shell input tap 966 222
-            sleep 8
-            f=$(adb shell dumpsys window | grep -c "mCurrentFocus.*rom2na" || true); if [ "$f" = "0" ]; then adb shell input keyevent 4; sleep 5; fi
-            adb exec-out screencap -p > shots/09_downloads.png
-            adb logcat -d > shots/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

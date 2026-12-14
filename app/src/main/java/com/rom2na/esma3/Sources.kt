@@ -60,6 +60,27 @@ object YouTube {
 
     fun watchUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
 
+    /// احتياطي: رابط صوت من Piped لو yt-dlp فشل.
+    fun streamUrl(videoId: String): String? {
+        for (base in instances) {
+            try {
+                val body = Net.get("$base/streams/$videoId")
+                val arr = JSONObject(body).optJSONArray("audioStreams") ?: continue
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val u = o.optString("url")
+                    if (u.startsWith("http")) {
+                        Logs.add("Piped: رابط صوت احتياطي اتجاب")
+                        return u
+                    }
+                }
+            } catch (t: Throwable) {
+                Logs.add("Piped streams فشل: ${t.message}")
+            }
+        }
+        return null
+    }
+
     suspend fun search(query: String): List<Track> = withContext(Dispatchers.IO) {
         val enc = URLEncoder.encode(query, "UTF-8")
         for (base in instances) {

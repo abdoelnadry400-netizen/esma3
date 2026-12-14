@@ -137,7 +137,10 @@ object PlayerConn {
         DlState.scope.launch {
             val url: String? = when {
                 t.localPath.isNotEmpty() -> t.localPath
-                t.source == "youtube" -> YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
+                t.source == "youtube" -> {
+                    val viaYt = YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
+                    viaYt ?: YouTube.streamUrl(t.id.removePrefix("yt:"))
+                }
                 t.source == "soundcloud" -> {
                     val direct = if (video) null else SoundCloud.streamUrl(t.id.removePrefix("sc:"))
                     direct ?: YtDlp.mediaUrl(ctx.applicationContext, t.webUrl, video)
@@ -815,7 +818,7 @@ fun AboutScreen() {
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(kCard).padding(16.dp)) {
             InfoRow(t("الإصدار", "Version"), "1.0.0")
-            InfoRow(t("المصدر", "Source"), t("Audius — موسيقى مفتوحة ومرخّصة", "Audius — open, licensed music"))
+            InfoRow(t("المصدر", "Source"), t("يوتيوب + ساوند كلاود + Audius", "YouTube + SoundCloud + Audius"))
             InfoRow(t("التشغيل", "Playback"), "Media3 / ExoPlayer")
         }
         Spacer(Modifier.height(16.dp))
