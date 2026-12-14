@@ -487,8 +487,8 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(56.dp).clip(CircleShape).background(kCard2))
-        Spacer(Modifier.width(12.dp))
+        AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(48.dp).clip(CircleShape).background(kCard2))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             Text(
                 t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
@@ -502,10 +502,10 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         if (t.downloadable) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable {
+                Modifier.size(32.dp).clip(CircleShape).background(kCard2).clickable {
                     if (dl == null || dl == -1) {
                         val ok = Downloads.start(ctx, t)
                         Toast.makeText(ctx, if (ok) "بدأ التنزيل" else "مش قادر أنزّلها", Toast.LENGTH_SHORT).show()
@@ -520,10 +520,10 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
                     else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable {
+            Modifier.size(32.dp).clip(CircleShape).background(kCard2).clickable {
                 Store.toggleFavorite(t)
                 fav = Store.isFavorite(t.id)
                 onFavChanged()
