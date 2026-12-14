@@ -1,6 +1,13 @@
 package com.rom2na.esma3
 
+import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.CubicBezierEasing
@@ -83,6 +90,81 @@ object Logs {
     fun snapshot(): List<String> = synchronized(lines) { lines.toList() }
 }
 
+/// مشغل الصوت (Media3/ExoPlayer).
+object Playback {
+    private var player: ExoPlayer? = null
+
+    fun init(ctx: Context) {
+        if (player == null) {
+            try {
+                player = ExoPlayer.Builder(ctx.applicationContext).build()
+                Logs.add("exoplayer جاهز")
+            } catch (t: Throwable) {
+                Logs.add("exoplayer فشل: ${t.message}")
+            }
+        }
+    }
+
+    fun play(url: String): Boolean {
+        val p = player ?: return false
+        return try {
+            p.setMediaItem(MediaItem.fromUri(url))
+            p.prepare()
+            p.play()
+            true
+        } catch (t: Throwable) {
+            Logs.add("تشغيل فشل: ${t.message}")
+            false
+        }
+    }
+}
+
+/// استخراج رابط الصوت على الجهاز بـyt-dlp (youtubedl-android).
+object YtDlp {
+    private var ready = false
+
+    private fun ensure(ctx: Context): Boolean {
+        if (ready) return true
+        return try {
+            YoutubeDL.getInstance().init(ctx.applicationContext)
+            ready = true
+            Logs.add("yt-dlp جاهز")
+            true
+        } catch (t: Throwable) {
+            Logs.add("yt-dlp تهيئة فشلت: ${t.message}")
+            false
+        }
+    }
+
+    suspend fun extract(ctx: Context, id: String): String? = withContext(Dispatchers.IO) {
+        if (!ensure(ctx)) return@withContext null
+        try {
+            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=$id")
+            req.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
+            req.addOption("-g")
+            req.addOption("--no-playlist")
+            req.addOption("--no-warnings")
+            req.addOption("--extractor-args", "youtube:player_client=android,ios,tv,web_safari")
+            val res = YoutubeDL.getInstance().execute(req) { _, _, _ -> }
+            var url = ""
+            res.out?.lineSequence()?.forEach { line ->
+                val l = line.trim()
+                if (l.startsWith("http")) url = l
+            }
+            if (url.isEmpty()) {
+                Logs.add("yt-dlp: مفيش رابط. " + ((res.err ?: "").trim().take(160)))
+                null
+            } else {
+                Logs.add("yt-dlp: رابط صوت تمام")
+                url
+            }
+        } catch (t: Throwable) {
+            Logs.add("yt-dlp استخراج فشل: ${t.message}")
+            null
+        }
+    }
+}
+
 data class Track(
     val id: String,
     val title: String,
@@ -152,6 +234,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Logs.add("app start")
+        Playback.init(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Box(Modifier.fillMaxSize().background(kPage)) {
@@ -334,6 +417,8 @@ fun VinylDisc(size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 fun TrackRow(t: Track) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     Row(
         Modifier
             .fillMaxWidth()
@@ -357,7 +442,24 @@ fun TrackRow(t: Track) {
         Spacer(Modifier.width(12.dp))
         Box(Modifier.size(42.dp).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) { IconDownload(kInk) }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(42.dp).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) { IconPlay(kInk) }
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(kCard2)
+                .clickable {
+                    scope.launch {
+                        Toast.makeText(ctx, "بنجهّز الأغنية...", Toast.LENGTH_SHORT).show()
+                        val url = YtDlp.extract(ctx, t.id)
+                        if (url == null) {
+                            Toast.makeText(ctx, "التشغيل مش متاح دلوقتي", Toast.LENGTH_SHORT).show()
+                        } else if (!Playback.play(url)) {
+                            Toast.makeText(ctx, "التشغيل مش متاح دلوقتي", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) { IconPlay(kInk) }
     }
 }
 
