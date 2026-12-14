@@ -361,6 +361,27 @@ fun IconCheck(color: Color) {
 }
 
 @Composable
+fun IconNote(color: Color, size: Dp = 18.dp) {
+    Canvas(Modifier.size(size)) {
+        val w = size.toPx() * 0.1f
+        drawCircle(color, radius = size.width * 0.1f, center = Offset(size.width * 0.3f, size.height * 0.74f))
+        drawLine(color, Offset(size.width * 0.39f, size.height * 0.72f), Offset(size.width * 0.39f, size.height * 0.2f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.39f, size.height * 0.2f), Offset(size.width * 0.82f, size.height * 0.31f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.82f, size.height * 0.31f), Offset(size.width * 0.82f, size.height * 0.64f), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun IconSort(color: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val w = 1.8f
+        listOf(0.3f, 0.5f, 0.7f).forEachIndexed { i, y ->
+            drawLine(color, Offset(size.width * 0.15f, size.height * y), Offset(size.width * (0.85f - i * 0.18f), size.height * y), strokeWidth = w, cap = StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
 fun IconVolume(color: Color) {
     Canvas(Modifier.size(18.dp)) {
         val w = 1.8f

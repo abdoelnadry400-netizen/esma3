@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,26 +152,32 @@ fun deviceSongs(ctx: Context): List<Track> {
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
         val sel = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         ctx.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, sel, null,
-            "${MediaStore.Audio.Media.TITLE} ASC",
+            "${MediaStore.Audio.Media.DATE_ADDED} DESC",
         )?.use { c ->
             while (c.moveToNext() && out.size < 300) {
                 val id = c.getLong(0)
                 val title = c.getString(1) ?: continue
                 val artist = c.getString(2) ?: "فنان"
                 val dur = c.getInt(3)
+                val albumId = c.getLong(4)
+                val addedAt = c.getLong(5) * 1000L
                 out.add(
                     Track(
                         id = "dev:$id",
                         title = title,
                         artist = artist,
                         duration = dur / 1000,
-                        thumb = "",
+                        thumb = if (albumId > 0L) "content://media/external/audio/albumart/$albumId" else "",
                         downloadable = false,
                         localPath = "content://media/external/audio/media/$id",
+                        source = "device",
+                        addedAt = addedAt,
                     )
                 )
             }
@@ -241,47 +249,68 @@ fun DownloadsScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
 @Composable
 fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onOpenPlaylist: (String) -> Unit) {
     val ctx = LocalContext.current
-    var sort by remember { mutableIntStateOf(0) }
+    var sortField by remember { mutableIntStateOf(2) }
+    var asc by remember { mutableStateOf(false) }
+    var showSort by remember { mutableStateOf(false) }
+    var createOpen by remember { mutableStateOf(false) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var renameFor by remember { mutableStateOf<String?>(null) }
+    var deleteFor by remember { mutableStateOf<String?>(null) }
     var favs by remember { mutableStateOf(Store.favorites()) }
     var hist by remember { mutableStateOf(Store.recent()) }
     var dls by remember { mutableStateOf(Store.downloads()) }
     var device by remember { mutableStateOf<List<Track>>(emptyList()) }
     var playlists by remember { mutableStateOf(Playlists.all()) }
 
-    LaunchedEffect(sort) {
+    LaunchedEffect(Unit) {
         (ctx as? MainActivity)?.askAudioPermission()
         device = withContext(Dispatchers.IO) { deviceSongs(ctx) }
     }
 
-    fun sorted(src: List<Track>): List<Track> = when (sort) {
-        0 -> src.sortedBy { it.title }
-        1 -> src.sortedBy { it.artist }
-        else -> src
+    fun sorted(src: List<Track>): List<Track> {
+        val pos = HashMap<String, Int>()
+        src.forEachIndexed { i, t -> pos[t.id] = i }
+        val primary = when (sortField) {
+            0 -> compareBy<Track> { it.title.trim() }
+            1 -> compareBy<Track> { it.artist.trim() }
+            else -> compareBy<Track> { it.addedAt }
+        }
+        val p = if (asc) primary else primary.reversed()
+        return src.sortedWith(p.thenBy { pos[it.id] ?: 0 })
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         TopBar(t("المكتبة", "Library"), onBack)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(t("الاسم", "Name"), t("الفنان", "Artist"), t("التاريخ", "Date")).forEachIndexed { i, label ->
-                Box(
-                    Modifier.clip(RoundedCornerShape(16.dp))
-                        .background(if (sort == i) kInk else kCard2)
-                        .clickable { sort = i }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                ) {
-                    Text(label, color = if (sort == i) kPage else kMuted, fontSize = 12.sp, fontFamily = Tajawal)
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { showSort = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconSort(kMuted)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    t("ترتيب: ", "Sort: ") + sortName(sortField, asc),
+                    color = kInk, fontSize = 12.sp, fontFamily = Tajawal,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { asc = !asc }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(if (asc) t("تصاعدي", "Ascending") else t("تنازلي", "Descending"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
             }
         }
         Spacer(Modifier.height(12.dp))
+        if (showSort) SortDialog(sortField, asc, onPick = { f, a -> sortField = f; asc = a; showSort = false }, onClose = { showSort = false })
         LazyColumn {
             item { SectionTitle(t("قوائم التشغيل", "Playlists") + " (${playlists.size})") }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Box(
                         Modifier.clip(RoundedCornerShape(16.dp)).background(kPill).clickable {
-                            Playlists.create(Playlists.nextName())
-                            playlists = Playlists.all()
+                            createOpen = true
                         }.padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(t("+ جديدة", "+ New"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
@@ -299,12 +328,12 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onOpen
                     Text("${p.second.size}", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
                     Spacer(Modifier.width(8.dp))
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape).background(kCard2).clickable {
-                            Playlists.delete(p.first)
-                            playlists = Playlists.all()
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) { IconTrash(kMuted) }
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(kCard2).clickable {
+                            menuFor = p.first
+                        }.padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(t("تعديل", "Edit"), color = kInk, fontSize = 11.sp, fontFamily = Tajawal)
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -346,6 +375,110 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit, onOpen
                     TrackRow(t, onPlay = { onPlay(s, s.indexOf(t)) }, onFavChanged = {})
                     Spacer(Modifier.height(8.dp))
                 }
+            }
+        }
+        if (createOpen) {
+            NameDialog(
+                title = t("قائمة جديدة", "New playlist"),
+                initial = "",
+                confirmLabel = t("إنشاء", "Create"),
+                suggestion = Playlists.nextName(),
+                onCancel = { createOpen = false },
+                onConfirm = { n -> Playlists.create(n); playlists = Playlists.all(); createOpen = false },
+            )
+        }
+        val mf = menuFor
+        if (mf != null) {
+            Dialog(onDismissRequest = { menuFor = null }) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(kCard).padding(16.dp)) {
+                    Text(mf, color = kInk, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(kCard2)
+                            .clickable { renameFor = mf; menuFor = null },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(t("إعادة تسمية", "Rename"), color = kInk, fontSize = 14.sp, fontFamily = Tajawal, modifier = Modifier.padding(horizontal = 12.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(kCard2)
+                            .clickable { deleteFor = mf; menuFor = null },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(t("حذف القائمة", "Delete playlist"), color = Color(0xFFB00020), fontSize = 14.sp, fontFamily = Tajawal, modifier = Modifier.padding(horizontal = 12.dp))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(kPill)
+                            .clickable { menuFor = null },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(t("إلغاء", "Cancel"), color = kMuted, fontSize = 14.sp, fontFamily = Tajawal)
+                    }
+                }
+            }
+        }
+        val rf = renameFor
+        if (rf != null) {
+            NameDialog(
+                title = t("إعادة تسمية", "Rename"),
+                initial = rf,
+                confirmLabel = t("حفظ", "Save"),
+                onCancel = { renameFor = null },
+                onConfirm = { n -> Playlists.rename(rf, n); playlists = Playlists.all(); renameFor = null },
+            )
+        }
+        val df = deleteFor
+        if (df != null) {
+            ConfirmDialog(
+                title = t("حذف القائمة", "Delete playlist"),
+                message = t("هتتشال القائمة من المكتبة، والأغاني نفسها مش هتتمسح.", "The playlist is removed from the library. The songs themselves are not deleted."),
+                confirmLabel = t("حذف", "Delete"),
+                onCancel = { deleteFor = null },
+                onConfirm = { Playlists.delete(df); playlists = Playlists.all(); deleteFor = null },
+            )
+        }
+    }
+}
+
+fun sortName(field: Int, asc: Boolean): String = when (field) {
+    0 -> t("الاسم", "Name")
+    1 -> t("الفنان", "Artist")
+    else -> if (asc) t("التاريخ", "Date") else t("الأحدث إضافة", "Recently added")
+}
+
+@Composable
+fun SortDialog(field: Int, asc: Boolean, onPick: (Int, Boolean) -> Unit, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(kCard).padding(16.dp)) {
+            Text(t("ترتيب المكتبة", "Sort library"), color = kInk, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+            Spacer(Modifier.height(10.dp))
+            val opts = listOf(t("الاسم", "Name"), t("الفنان", "Artist"), t("التاريخ", "Date"), t("الأحدث إضافة", "Recently added"))
+            opts.forEachIndexed { i, label ->
+                val selected = if (i == 3) field == 2 && !asc else field == i
+                Row(
+                    Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) kCard2 else Color.Transparent)
+                        .clickable { if (i == 3) onPick(2, false) else onPick(i, asc) }
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, color = if (selected) kInk else kMuted, fontSize = 14.sp, fontFamily = Tajawal, modifier = Modifier.weight(1f))
+                    if (selected) IconCheck(kInk)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(kCard2)
+                    .clickable { onPick(field, !asc) }.padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (asc) t("تصاعدي", "Ascending") else t("تنازلي", "Descending"),
+                    color = kInk, fontSize = 13.sp, fontFamily = Tajawal, modifier = Modifier.weight(1f),
+                )
+                IconSort(kMuted)
             }
         }
     }

@@ -5,12 +5,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,11 +75,26 @@ object Playlists {
         Store.setRawPlaylists(arr.toString())
     }
 
-    fun create(name: String) {
+    fun create(name: String): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty()) return false
         val list = all()
-        if (list.any { it.first == name }) return
-        list.add(name to mutableListOf())
+        if (list.any { it.first == clean }) return false
+        list.add(clean to mutableListOf())
         save(list)
+        return true
+    }
+
+    fun rename(old: String, new: String): Boolean {
+        val clean = new.trim()
+        if (clean.isEmpty()) return false
+        val list = all()
+        val idx = list.indexOfFirst { it.first == old }
+        if (idx < 0) return false
+        if (list.any { it.first == clean && it.first != old }) return false
+        list[idx] = clean to list[idx].second
+        save(list)
+        return true
     }
 
     fun add(name: String, t: Track) {
@@ -153,6 +172,21 @@ fun PlaylistScreen(name: String, onBack: () -> Unit, onPlay: (List<Track>, Int) 
 @Composable
 fun AddToPlaylistDialog(track: Track, onDone: () -> Unit) {
     val lists = remember { Playlists.all() }
+    var askName by remember { mutableStateOf(false) }
+    if (askName) {
+        NameDialog(
+            title = t("اسم القائمة الجديدة", "New playlist name"),
+            initial = "",
+            confirmLabel = t("إنشاء", "Create"),
+            suggestion = Playlists.nextName(),
+            onCancel = { onDone() },
+            onConfirm = { n ->
+                if (Playlists.create(n)) Playlists.add(n.trim(), track)
+                onDone()
+            },
+        )
+        return
+    }
     Box(
         Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xCC000000)).clickable { onDone() },
         contentAlignment = Alignment.Center,
@@ -181,18 +215,110 @@ fun AddToPlaylistDialog(track: Track, onDone: () -> Unit) {
             }
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(kPill)
-                    .clickable {
-                        val n = Playlists.nextName()
-                        Playlists.create(n)
-                        Playlists.add(n, track)
-                        onDone()
-                    }
+                    .clickable { askName = true }
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 Text(
                     t("+ قائمة جديدة", "+ New playlist"),
                     color = kInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
                 )
+            }
+        }
+    }
+}
+
+/// نافذة إدخال الاسم (قائمة جديدة / إعادة تسمية) — الكيبورد مفتوح والزرار معطّل لو الاسم فاضي.
+@Composable
+fun NameDialog(
+    title: String,
+    initial: String,
+    confirmLabel: String,
+    suggestion: String = "",
+    onCancel: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    val ok = text.trim().isNotEmpty()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(150)
+        try { focus.requestFocus() } catch (_: Exception) {}
+    }
+    Dialog(onDismissRequest = onCancel) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(kCard).padding(16.dp)) {
+            Text(title, color = kInk, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(kCard2)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+            ) {
+                if (text.isEmpty()) {
+                    Text(t("اكتب اسم القائمة", "Playlist name"), color = kMuted, fontSize = 15.sp, fontFamily = Tajawal)
+                }
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(40) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = kInk, fontSize = 15.sp, fontFamily = Tajawal,
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Rtl,
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(kInk),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+            if (suggestion.isNotEmpty() && text.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(kPill)
+                        .clickable { text = suggestion }.padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        t("استخدم الاسم المقترح: ", "Use suggested: ") + suggestion,
+                        color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(kCard2)
+                        .clickable { onCancel() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(t("إلغاء", "Cancel"), color = kMuted, fontSize = 14.sp, fontFamily = Tajawal)
+                }
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (ok) kInk else kPill)
+                        .clickable(enabled = ok) { if (ok) onConfirm(text.trim()) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(confirmLabel, color = if (ok) kPage else kMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+                }
+            }
+        }
+    }
+}
+
+/// تأكيد حذف قائمة.
+@Composable
+fun ConfirmDialog(title: String, message: String, confirmLabel: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    Dialog(onDismissRequest = onCancel) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(kCard).padding(16.dp)) {
+            Text(title, color = kInk, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+            Spacer(Modifier.height(8.dp))
+            Text(message, color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onCancel() },
+                    contentAlignment = Alignment.Center,
+                ) { Text(t("إلغاء", "Cancel"), color = kMuted, fontSize = 14.sp, fontFamily = Tajawal) }
+                Box(
+                    Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Color(0xFFB00020)).clickable { onConfirm() },
+                    contentAlignment = Alignment.Center,
+                ) { Text(confirmLabel, color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal) }
             }
         }
     }

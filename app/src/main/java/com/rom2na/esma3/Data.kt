@@ -19,6 +19,7 @@ data class Track(
     val source: String = "audius",
     val webUrl: String = "",
     val video: Boolean = false,
+    val addedAt: Long = 0L,
 )
 
 /// مصدر مفتوح ومرخّص: Audius (بحث + بث + تنزيل للمسموح).
@@ -123,6 +124,7 @@ object Store {
                         source = o.optString("source").ifEmpty { "audius" },
                         webUrl = o.optString("webUrl"),
                         video = o.optBoolean("video", false),
+                        addedAt = o.optLong("addedAt", 0L),
                     )
                 )
             }
@@ -146,6 +148,7 @@ object Store {
                     .put("source", it.source)
                     .put("webUrl", it.webUrl)
                     .put("video", it.video)
+                    .put("addedAt", it.addedAt)
             )
         }
         prefs?.edit()?.putString(key, arr.toString())?.apply()
@@ -159,14 +162,15 @@ object Store {
 
     fun toggleFavorite(t: Track) {
         val list = favorites()
-        if (list.any { it.id == t.id }) list.removeAll { it.id == t.id } else list.add(0, t)
+        if (list.any { it.id == t.id }) list.removeAll { it.id == t.id }
+        else list.add(0, t.copy(addedAt = System.currentTimeMillis()))
         write("fav", list)
     }
 
     fun addRecent(t: Track) {
         val list = recent()
         list.removeAll { it.id == t.id }
-        list.add(0, t)
+        list.add(0, t.copy(addedAt = System.currentTimeMillis()))
         while (list.size > 30) list.removeAt(list.size - 1)
         write("recent", list)
     }
@@ -212,7 +216,7 @@ object Store {
     fun addDownload(t: Track) {
         val list = downloads()
         list.removeAll { it.id == t.id }
-        list.add(0, t)
+        list.add(0, t.copy(addedAt = System.currentTimeMillis()))
         write("dl", list)
     }
 }

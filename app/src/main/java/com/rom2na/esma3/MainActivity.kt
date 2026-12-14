@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -275,6 +276,26 @@ fun Rom2naApp() {
     var addTrack by remember { mutableStateOf<Track?>(null) }
     var presetQuery by remember { mutableStateOf("") }
     var openArtist by remember { mutableStateOf<Artist?>(null) }
+    var artistFromPlayer by remember { mutableStateOf(false) }
+    var lastBack by remember { mutableStateOf(0L) }
+
+    BackHandler {
+        when {
+            addTrack != null -> addTrack = null
+            overlay == 4 -> overlay = 3
+            overlay == 5 -> overlay = if (artistFromPlayer) 1 else 0
+            overlay != 0 -> overlay = 0
+            tab != 0 -> tab = 0
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBack < 2000L) (ctx as? android.app.Activity)?.finish()
+                else {
+                    lastBack = now
+                    Toast.makeText(ctx, t("اضغط تاني للخروج", "Press again to exit"), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         trending = ArtistsApi.freshArabic()
@@ -653,6 +674,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
     val srcLabel = when (t.source) {
         "youtube" -> "YouTube"
         "soundcloud" -> "SoundCloud"
+        "device" -> t("الجهاز", "Device")
         else -> "Audius"
     }
     Row(
@@ -665,18 +687,26 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(48.dp).clip(CircleShape).background(kCard2))
+        Box(Modifier.size(48.dp).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) {
+            IconNote(kMuted, 18.dp)
+            if (t.thumb.isNotEmpty()) AsyncImage(
+                model = t.thumb, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             Text(
                 t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                style = TextStyle(textDirection = if (Lang.isAr()) TextDirection.Rtl else TextDirection.Ltr),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(3.dp))
             Text(
                 t.artist + " · " + srcLabel, color = kMuted, fontSize = 11.sp, fontFamily = Tajawal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                style = TextStyle(textDirection = if (Lang.isAr()) TextDirection.Rtl else TextDirection.Ltr),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -725,10 +755,17 @@ fun MiniPlayer(title: String, artist: String, art: String, playing: Boolean, onO
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(model = art, contentDescription = null, modifier = Modifier.size(44.dp).clip(CircleShape).background(kCard2))
+        Box(Modifier.size(44.dp).clip(CircleShape).background(kCard2), contentAlignment = Alignment.Center) {
+            IconNote(kMuted, 17.dp)
+            if (art.isNotEmpty()) AsyncImage(
+                model = art, contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-            Text(title, color = kInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = kInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(textDirection = if (Lang.isAr()) TextDirection.Rtl else TextDirection.Ltr))
             Text(artist, color = kMuted, fontSize = 11.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(10.dp))
