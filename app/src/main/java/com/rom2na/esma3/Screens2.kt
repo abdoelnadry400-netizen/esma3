@@ -214,9 +214,9 @@ fun DownloadsScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
                     ) {
                         AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(52.dp).clip(CircleShape).background(kCard2))
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text(t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                            Text(t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                            Text(t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                         }
                         Spacer(Modifier.width(8.dp))
                         Box(

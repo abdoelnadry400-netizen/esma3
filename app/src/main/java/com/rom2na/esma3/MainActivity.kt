@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -249,12 +250,18 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 24.dp),
     ) {
         item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            Column(Modifier.fillMaxWidth()) {
                 Text(
                     "ROM2NA MUSIC", color = kInk, fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                    fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontFamily = Tajawal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start, style = TextStyle(textDirection = TextDirection.Ltr),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Text("موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal, maxLines = 1)
+                Text(
+                    "موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -471,20 +478,34 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
     var fav by remember { mutableStateOf(Store.isFavorite(t.id)) }
     val dl = DlState.progress[t.id]
     Row(
-        Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(26.dp)).background(kCard).clickable { onPlay() }.padding(horizontal = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .height(76.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(kCard)
+            .clickable { onPlay() }
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(52.dp).clip(CircleShape).background(kCard2))
+        AsyncImage(model = t.thumb, contentDescription = null, modifier = Modifier.size(56.dp).clip(CircleShape).background(kCard2))
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Text(t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+            Text(
+                t.title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                t.artist, color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Spacer(Modifier.width(8.dp))
         if (t.downloadable) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(kCard2).clickable {
+                Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable {
                     if (dl == null || dl == -1) {
                         val ok = Downloads.start(ctx, t)
                         Toast.makeText(ctx, if (ok) "بدأ التنزيل" else "مش قادر أنزّلها", Toast.LENGTH_SHORT).show()
@@ -499,10 +520,10 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
                     else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(kCard2).clickable {
+            Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable {
                 Store.toggleFavorite(t)
                 fav = Store.isFavorite(t.id)
                 onFavChanged()
@@ -510,8 +531,6 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
             },
             contentAlignment = Alignment.Center,
         ) { IconHeart(if (fav) kInk else kMuted) }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(42.dp).clip(CircleShape).background(kCard2).clickable { onPlay() }, contentAlignment = Alignment.Center) { IconPlay(kInk) }
     }
 }
 
@@ -530,7 +549,7 @@ fun MiniPlayer(title: String, artist: String, art: String, playing: Boolean, onO
     ) {
         AsyncImage(model = art, contentDescription = null, modifier = Modifier.size(44.dp).clip(CircleShape).background(kCard2))
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             Text(title, color = kInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(artist, color = kMuted, fontSize = 11.sp, fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -547,7 +566,7 @@ fun SettingsScreen() {
     var wifi by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-        horizontalAlignment = Alignment.End,
+        horizontalAlignment = Alignment.Start,
     ) {
         Spacer(Modifier.height(10.dp))
         Text("الإعدادات", color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
@@ -580,7 +599,7 @@ fun SettingRow(title: String, subtitle: String?, trailing: @Composable () -> Uni
             Box(Modifier.size(16.dp).clip(CircleShape).background(kMuted))
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
             Text(title, color = kInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
             if (subtitle != null) Text(subtitle, color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
         }
@@ -608,7 +627,7 @@ fun SwitchPill(on: Boolean, onChange: (Boolean) -> Unit) {
 fun AboutScreen() {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-        horizontalAlignment = Alignment.End,
+        horizontalAlignment = Alignment.Start,
     ) {
         Spacer(Modifier.height(10.dp))
         Text("عني", color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
