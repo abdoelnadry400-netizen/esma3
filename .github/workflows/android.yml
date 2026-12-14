@@ -71,6 +71,12 @@ jobs:
             sleep 60
             mkdir -p shots
             adb exec-out screencap -p > shots/01_home.png
+            adb logcat -d -v brief | tail -400 > shots/01_logcat.txt
+            adb shell am force-stop com.rom2na.esma3
+            adb shell am start -n com.rom2na.esma3/.MainActivity --es shot capsule
+            sleep 50
+            adb exec-out screencap -p > shots/02_capsule.png
+            adb logcat -d -v brief | tail -400 > shots/02_logcat.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
