@@ -14,7 +14,7 @@ class PlaybackService : MediaSessionService() {
         val player = ExoPlayer.Builder(this).build().apply {
             setAudioAttributes(
                 androidx.media3.common.AudioAttributes.Builder()
-                    .setContentType(androidx.media3.common.C.audio)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(androidx.media3.common.C.USAGE_MEDIA)
                     .build(),
                 true,

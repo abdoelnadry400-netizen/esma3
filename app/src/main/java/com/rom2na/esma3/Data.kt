@@ -139,9 +139,9 @@ object Store {
         prefs?.edit()?.putString(key, arr.toString())?.apply()
     }
 
-    fun favorites(): List<Track> = read("fav")
-    fun recent(): List<Track> = read("recent")
-    fun downloads(): List<Track> = read("dl")
+    fun favorites(): MutableList<Track> = read("fav")
+    fun recent(): MutableList<Track> = read("recent")
+    fun downloads(): MutableList<Track> = read("dl")
 
     fun isFavorite(id: String) = favorites().any { it.id == id }
 
