@@ -66,7 +66,7 @@ fun ArtistScreen(artist: Artist, onBack: () -> Unit, onPlay: (List<Track>, Int) 
     LaunchedEffect(artist.id) {
         loading = true
         tracks = when (artist.source) {
-            "youtube" -> ArtistsApi.youtubeChannelTracks(artist.id)
+            "youtube" -> ArtistsApi.youtubeChannelTracks(artist.id, artist.name)
             "soundcloud" -> ArtistsApi.soundcloudUserTracks(artist.id)
             else -> ArtistsApi.audiusUserTracks(artist.id)
         }

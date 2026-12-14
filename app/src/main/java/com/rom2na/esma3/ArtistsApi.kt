@@ -54,7 +54,7 @@ object ArtistsApi {
     }
 
     /// كل فيديوهات القناة (أول صفحة كاملة من Piped).
-    suspend fun youtubeChannelTracks(channelId: String): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun youtubeChannelTracks(channelId: String, name: String = ""): List<Track> = withContext(Dispatchers.IO) {
         for (base in YouTube.instances) {
             try {
                 val body = Net.get("$base/channel/$channelId")
@@ -71,6 +71,26 @@ object ArtistsApi {
                 }
             } catch (t: Throwable) {
                 Logs.add("قناة فشلت: ${t.message}")
+            }
+        }
+        // Piped بيرجّع قنوات فاضية كتير، فبنرجع لأغاني الفنان بالبحث
+        if (name.isNotEmpty()) {
+            Logs.add("قناة فاضية، بنجرّب بحث «$name»")
+            for (base in YouTube.instances) {
+                try {
+                    val enc = java.net.URLEncoder.encode(name, "UTF-8")
+                    val body = Net.get("$base/search?q=$enc&filter=videos")
+                    val arr = JSONObject(body).optJSONArray("items") ?: continue
+                    val out = ArrayList<Track>()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        if (o.optString("type") != "stream") continue
+                        ytTrack(o)?.let { out.add(it) }
+                    }
+                    if (out.isNotEmpty()) return@withContext out
+                } catch (t: Throwable) {
+                    Logs.add("بحث الفنان فشل: ${t.message}")
+                }
             }
         }
         emptyList()
