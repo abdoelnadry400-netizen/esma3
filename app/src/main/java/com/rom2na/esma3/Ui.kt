@@ -353,6 +353,14 @@ fun IconTrash(color: Color) {
 }
 
 @Composable
+fun IconChevronDown(color: Color, sz: Dp = 12.dp) {
+    Canvas(Modifier.size(sz)) {
+        drawLine(color, Offset(size.width * 0.22f, size.height * 0.36f), Offset(size.width * 0.5f, size.height * 0.66f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.5f, size.height * 0.66f), Offset(size.width * 0.78f, size.height * 0.36f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
 fun IconCheck(color: Color) {
     Canvas(Modifier.size(18.dp)) {
         drawLine(color, Offset(size.width * 0.2f, size.height * 0.54f), Offset(size.width * 0.42f, size.height * 0.76f), strokeWidth = 2.0f, cap = StrokeCap.Round)

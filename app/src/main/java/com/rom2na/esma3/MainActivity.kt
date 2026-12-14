@@ -777,15 +777,26 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
         }
         Spacer(Modifier.width(6.dp))
         if (t.downloadable) {
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).background(kCard2).clickable {
-                    if (dl == null || dl == -1) askDl = true
-                },
-                contentAlignment = Alignment.Center,
+            Row(
+                Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(kCard2)
+                    .clickable { if (dl == null || dl == -1) askDl = true }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 when {
-                    dl == null -> IconDownload(kMuted)
-                    dl == -1 -> IconDownload(Color(0xFFB00020))
+                    dl == null -> {
+                        Text(t("نزّل", "Get"), color = kInk, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+                        Spacer(Modifier.width(3.dp))
+                        IconChevronDown(kMuted)
+                    }
+                    dl == -1 -> {
+                        Text(t("نزّل", "Get"), color = Color(0xFFB00020), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+                        Spacer(Modifier.width(3.dp))
+                        IconChevronDown(Color(0xFFB00020))
+                    }
                     dl >= 100 -> IconCheck(kInk)
                     else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
                 }
