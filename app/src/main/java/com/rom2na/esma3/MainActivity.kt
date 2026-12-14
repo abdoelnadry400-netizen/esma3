@@ -781,6 +781,19 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
                     dl >= 100 -> IconCheck(kInk)
                     else -> Text("$dl%", color = kMuted, fontSize = 10.sp, fontFamily = Tajawal)
                 }
+                if (askDl) {
+                    DownloadCapsule(
+                        onAudio = {
+                            askDl = false
+                            startDownloadAny(ctx, t, false)
+                        },
+                        onVideo = {
+                            askDl = false
+                            startDownloadAny(ctx, t, true)
+                        },
+                        onDismiss = { askDl = false },
+                    )
+                }
             }
             Spacer(Modifier.width(4.dp))
         }
@@ -793,9 +806,6 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit, onLong: () 
             },
             contentAlignment = Alignment.Center,
         ) { IconHeart(if (fav) kInk else kMuted) }
-    }
-    if (askDl) {
-        DownloadChoiceDialog(t) { askDl = false }
     }
 }
 

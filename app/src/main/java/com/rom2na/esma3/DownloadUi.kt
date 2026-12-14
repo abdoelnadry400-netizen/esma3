@@ -9,8 +9,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -43,48 +54,60 @@ fun startDownloadAny(ctx: android.content.Context, t: Track, video: Boolean): Bo
     return true
 }
 
+
+/// كبسولة صغيرة فوق زرار التنزيل: صوت m4a / فيديو mp4 — بتفضل جوه حدود الشاشة.
+private class CapsulePos(private val gapPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - 8).coerceAtLeast(8)
+        val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(8, maxX)
+        var y = anchorBounds.top - popupContentSize.height - gapPx
+        if (y < 8) y = anchorBounds.bottom + gapPx
+        val maxY = (windowSize.height - popupContentSize.height - 8).coerceAtLeast(8)
+        return IntOffset(x, y.coerceIn(8, maxY))
+    }
+}
+
 @Composable
-fun DownloadChoiceDialog(t: Track, onDone: () -> Unit) {
-    val ctx = LocalContext.current
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = { onDone() },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+fun DownloadCapsule(onAudio: () -> Unit, onVideo: () -> Unit, onDismiss: () -> Unit) {
+    val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+    Popup(
+        popupPositionProvider = CapsulePos(gap),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
     ) {
-    Box(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x99000000)).clickable { onDone() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp)).background(kCard).padding(16.dp)
-                .clickable { },
-            horizontalAlignment = Alignment.Start,
+        Row(
+            Modifier
+                .shadow(14.dp, RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(22.dp))
+                .background(kCard)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                t("نزّل إيه؟", "Download what?"),
-                color = kInk, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                t("بيتحفظ في Music/ROM2NA MUSIC ويشتغل أوفلاين", "Saved to Music/ROM2NA MUSIC and plays offline"),
-                color = kMuted, fontSize = 11.sp, fontFamily = Tajawal,
-            )
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(kCard2)
-                    .clickable { startDownloadAny(ctx, t, false); onDone() }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            ) {
-                Text(t("صوت (m4a)", "Audio (m4a)"), color = kInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
-            }
-            Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(kCard2)
-                    .clickable { startDownloadAny(ctx, t, true); onDone() }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            ) {
-                Text(t("فيديو (mp4)", "Video (mp4)"), color = kInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
-            }
+            CapsuleOption(t("صوت m4a", "Audio m4a"), true, onAudio)
+            CapsuleOption(t("فيديو mp4", "Video mp4"), false, onVideo)
         }
     }
+}
+
+@Composable
+private fun CapsuleOption(label: String, filled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (filled) Color(0xFFEFEFEF) else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(
+            label,
+            color = if (filled) Color(0xFF0F0F0F) else kMuted,
+            fontSize = 12.5.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal,
+        )
     }
 }
