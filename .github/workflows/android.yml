@@ -39,60 +39,43 @@ jobs:
           script: |
             set -x
             adb wait-for-device
-            for i in $(seq 1 150); do
-              b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-              echo "boot=$b"
-              [ "$b" = "1" ] && break
-              sleep 6
-            done
-            sleep 40
+            for i in $(seq 1 120); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r"); echo "boot=$b"; [ "$b" = "1" ] && break; sleep 5; done
+            sleep 30
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put global verifier_verify_adb_installs 0 || true
-            for i in 1 2 3 4; do
-              adb install -r --no-streaming app/build/outputs/apk/debug/app-debug.apk && break
-              echo "install retry $i"
-              sleep 25
-            done
+            for i in 1 2 3; do adb install -r --no-streaming app/build/outputs/apk/debug/app-debug.apk && break; echo install-retry; sleep 20; done
             adb shell pm list packages | grep rom2na
             adb shell pm grant com.rom2na.esma3 android.permission.READ_EXTERNAL_STORAGE || true
             adb shell pm grant com.rom2na.esma3 android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.rom2na.esma3/.MainActivity
-            sleep 50
+            sleep 45
             mkdir -p shots
             adb exec-out screencap -p > shots/01_home.png
-            # تبويب البحث (الثاني من الشمال)
             adb shell input tap 405 1800
-            sleep 3
+            sleep 4
             adb exec-out screencap -p > shots/02_search_empty.png
-            # خانة البحث + كتابة
             adb shell input tap 540 175
-            sleep 2
+            sleep 3
             adb shell input text "amr"
-            sleep 6
+            sleep 8
             adb exec-out screencap -p > shots/03_search_results.png
-            # تشغيل أول نتيجة
             adb shell input tap 540 441
-            sleep 6
+            sleep 8
             adb exec-out screencap -p > shots/04_playing_mini.png
-            # فتح المشغل الكبير من المشغل الصغير
             adb shell input tap 540 1613
-            sleep 3
+            sleep 4
             adb exec-out screencap -p > shots/05_player.png
-            # قفل المشغل الكبير
             adb shell input tap 1000 147
-            sleep 2
-            # تبويب الإعدادات (الثالث)
+            sleep 3
             adb shell input tap 675 1800
-            sleep 3
+            sleep 4
             adb exec-out screencap -p > shots/06_settings.png
-            # تبويب عني (الرابع)
             adb shell input tap 945 1800
-            sleep 3
+            sleep 4
             adb exec-out screencap -p > shots/07_about.png
-            # الرجوع للرئيسية ثم المكتبة ثم التنزيلات
             adb shell input tap 135 1800
-            sleep 3
+            sleep 4
             adb shell input tap 824 175
             sleep 8
             adb exec-out screencap -p > shots/08_library.png
@@ -101,7 +84,7 @@ jobs:
             adb shell input tap 966 175
             sleep 5
             adb exec-out screencap -p > shots/09_downloads.png
-            adb logcat -d -s ROM2NA:V > shots/logcat.txt || true
+            adb logcat -d > shots/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
