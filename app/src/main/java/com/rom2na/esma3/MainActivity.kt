@@ -249,20 +249,23 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 24.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(2) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) { Text("التنزيلات", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(3) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) { Text("المكتبة", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
-                Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("ROM2NA MUSIC", color = kInk, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
-                    Text("موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                Text(
+                    "ROM2NA MUSIC", color = kInk, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = Tajawal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text("موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal, maxLines = 1)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(2) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) { Text("التنزيلات", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(3) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) { Text("المكتبة", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
                 }
             }
             Spacer(Modifier.height(14.dp))

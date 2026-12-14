@@ -32,15 +32,17 @@ jobs:
           api-level: 30
           target: default
           arch: x86_64
-          cores: 2
+          cores: 4
+          ram-size: 4096
           emulator-boot-timeout: 1500
-          disable-animations: false
+          disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -x
             adb wait-for-device
             for i in $(seq 1 120); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r"); echo "boot=$b"; [ "$b" = "1" ] && break; sleep 5; done
             sleep 30
+            adb shell settings put global hide_error_dialogs 1
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put global verifier_verify_adb_installs 0 || true
