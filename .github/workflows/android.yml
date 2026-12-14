@@ -42,50 +42,62 @@ jobs:
             adb wait-for-device
             for i in $(seq 1 120); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r"); echo "boot=$b"; [ "$b" = "1" ] && break; sleep 5; done
             sleep 30
-            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put global hide_error_dialogs 1 || true
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put global verifier_verify_adb_installs 0 || true
             for i in 1 2 3; do adb install -r --no-streaming app/build/outputs/apk/debug/app-debug.apk && break; echo install-retry; sleep 20; done
-            adb shell pm list packages | grep rom2na
             adb shell pm grant com.rom2na.esma3 android.permission.READ_EXTERNAL_STORAGE || true
             adb shell pm grant com.rom2na.esma3 android.permission.POST_NOTIFICATIONS || true
             adb shell am start -n com.rom2na.esma3/.MainActivity
-            sleep 45
+            sleep 60
             mkdir -p shots
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb exec-out screencap -p > shots/01_home.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 405 1800
-            sleep 4
+            sleep 6
             adb exec-out screencap -p > shots/02_search_empty.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 540 175
             sleep 3
             adb shell input text "amr"
-            sleep 8
+            sleep 10
             adb exec-out screencap -p > shots/03_search_results.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 540 441
-            sleep 8
+            sleep 10
             adb exec-out screencap -p > shots/04_playing_mini.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 540 1613
-            sleep 4
+            sleep 6
             adb exec-out screencap -p > shots/05_player.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 1000 147
-            sleep 3
+            sleep 4
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 675 1800
-            sleep 4
+            sleep 6
             adb exec-out screencap -p > shots/06_settings.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 945 1800
-            sleep 4
+            sleep 6
             adb exec-out screencap -p > shots/07_about.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 135 1800
-            sleep 4
+            sleep 5
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 824 222
             sleep 8
             adb exec-out screencap -p > shots/08_library.png
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 1000 147
-            sleep 3
+            sleep 4
+            d=$(adb shell dumpsys window | grep -c "Application Not Responding" || true); if [ "$d" != "0" ]; then adb shell input keyevent 4; sleep 2; fi
             adb shell input tap 966 222
-            sleep 5
+            sleep 6
             adb exec-out screencap -p > shots/09_downloads.png
+            adb shell dumpsys activity activities | grep -c rom2na || true
             adb logcat -d > shots/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
