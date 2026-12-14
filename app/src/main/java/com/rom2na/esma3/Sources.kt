@@ -160,7 +160,7 @@ object SoundCloud {
                             id = "sc:$id",
                             title = o.optString("title").ifEmpty { "بدون عنوان" },
                             artist = user?.optString("username")?.ifEmpty { "SoundCloud" } ?: "SoundCloud",
-                            duration = o.optLong("duration") / 1000L,
+                            duration = (o.optLong("duration") / 1000L).toInt(),
                             thumb = o.optString("artwork_url").replace("-large", "-t300x300"),
                             downloadable = true,
                             source = "soundcloud",
