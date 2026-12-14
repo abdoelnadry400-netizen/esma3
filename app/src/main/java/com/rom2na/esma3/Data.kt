@@ -180,6 +180,16 @@ object Store {
         write("dl", list)
     }
 
+    fun lang(): String = prefs?.getString("lang", "ar") ?: "ar"
+    fun setLang(v: String) {
+        prefs?.edit()?.putString("lang", v)?.apply()
+    }
+
+    fun wifiOnly(): Boolean = prefs?.getBoolean("wifiOnly", false) ?: false
+    fun setWifiOnly(v: Boolean) {
+        prefs?.edit()?.putBoolean("wifiOnly", v)?.apply()
+    }
+
     fun addDownload(t: Track) {
         val list = downloads()
         list.removeAll { it.id == t.id }

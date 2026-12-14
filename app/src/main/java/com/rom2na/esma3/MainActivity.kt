@@ -176,9 +176,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Logs.add("app start")
         Store.init(this)
+        Lang.set(Store.lang())
         PlayerConn.connect(this)
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (Lang.isAr()) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Box(Modifier.fillMaxSize().background(kPage)) { Rom2naApp() }
             }
         }
@@ -258,7 +259,7 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "موسيقى مرخّصة، تشغيل على جهازك", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
+                    t("موسيقى مرخّصة، تشغيل على جهازك", "Licensed music, on your device"), color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -267,28 +268,28 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
                     Box(
                         Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(2) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) { Text("التنزيلات", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                    ) { Text(t("التنزيلات", "Downloads"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
                     Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable { onOpen(3) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) { Text("المكتبة", color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
+                    ) { Text(t("المكتبة", "Library"), color = kInk, fontSize = 12.sp, fontFamily = Tajawal) }
                 }
             }
             Spacer(Modifier.height(14.dp))
         }
         if (recent.isNotEmpty()) {
-            item { SectionTitle("اتشغلت مؤخرًا") }
+            item { SectionTitle(t("اتشغلت مؤخرًا", "Recently played")) }
             items(recent.take(6)) { t ->
                 TrackRow(t, onPlay = { onPlay(recent, recent.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
                 Spacer(Modifier.height(8.dp))
             }
         }
-        item { SectionTitle("مقترحة") }
+        item { SectionTitle(t("مقترحة", "Suggested")) }
         if (loading) {
-            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("بنجيب الموسيقى...", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
+            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("بنجيب الموسيقى...", "Loading music..."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
         } else if (trending.isEmpty()) {
-            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("مفيش نتايج. اتأكد من النت وجرّب تاني.", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
+            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text(t("مفيش نتايج. اتأكد من النت وجرّب تاني.", "No results. Check your connection and try again."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal) } }
         } else {
             items(trending) { t ->
                 TrackRow(t, onPlay = { onPlay(trending, trending.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
@@ -296,14 +297,14 @@ fun HomeScreen(trending: List<Track>, loading: Boolean, onOpen: (Int) -> Unit, o
             }
         }
         if (favs.isNotEmpty()) {
-            item { SectionTitle("المفضلة") }
+            item { SectionTitle(t("المفضلة", "Favorites")) }
             items(favs.take(6)) { t ->
                 TrackRow(t, onPlay = { onPlay(favs, favs.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
                 Spacer(Modifier.height(8.dp))
             }
         }
         if (downloads.isNotEmpty()) {
-            item { SectionTitle("أحدث التنزيلات") }
+            item { SectionTitle(t("أحدث التنزيلات", "Latest downloads")) }
             items(downloads.take(6)) { t ->
                 TrackRow(t, onPlay = { onPlay(downloads, downloads.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
                 Spacer(Modifier.height(8.dp))
@@ -341,7 +342,7 @@ fun SearchScreen(onPlay: (List<Track>, Int) -> Unit) {
             results = Audius.search(query)
             loading = false
             searched = true
-            if (results.isEmpty()) Toast.makeText(ctx, "مفيش نتايج للبحث ده", Toast.LENGTH_SHORT).show()
+            if (results.isEmpty()) Toast.makeText(ctx, t("مفيش نتايج للبحث ده", "No results for that search"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -377,18 +378,18 @@ fun SearchScreen(onPlay: (List<Track>, Int) -> Unit) {
                 cursorBrush = SolidColor(kInk),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
-                    if (q.isEmpty()) Text("اسم أغنية أو فنان أو ألبوم", color = kMuted, fontSize = 14.sp, fontFamily = Tajawal)
+                    if (q.isEmpty()) Text(t("اسم أغنية أو فنان أو ألبوم", "Song, artist or album"), color = kMuted, fontSize = 14.sp, fontFamily = Tajawal)
                     inner()
                 },
             )
             Box(Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable { run() }, contentAlignment = Alignment.Center) { IconSearch(kInk) }
         }
         Spacer(Modifier.height(14.dp))
-        Text("المصدر: Audius (موسيقى مفتوحة ومرخّصة)", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
+        Text(t("المصدر: Audius (موسيقى مفتوحة ومرخّصة)", "Source: Audius (open, licensed music)"), color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
         Spacer(Modifier.height(10.dp))
         when {
-            loading -> Text("بيدوّر...", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
-            searched && results.isEmpty() -> Text("مفيش نتايج. جرّب اسم تاني.", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
+            loading -> Text(t("بيدوّر...", "Searching..."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
+            searched && results.isEmpty() -> Text(t("مفيش نتايج. جرّب اسم تاني.", "No results. Try another name."), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
             else -> LazyColumn {
                 items(results) { t ->
                     TrackRow(t, onPlay = { onPlay(results, results.indexOf(t)) }, onFavChanged = {})
@@ -429,7 +430,7 @@ fun PlayerScreen(onClose: () -> Unit, onChanged: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(kCard2).clickable { onClose() }, contentAlignment = Alignment.Center) { IconChevron(kInk) }
             Spacer(Modifier.weight(1f))
-            Text("بيتشغّل الآن", color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
+            Text(t("بيتشغّل الآن", "Now playing"), color = kMuted, fontSize = 12.sp, fontFamily = Tajawal)
         }
         Spacer(Modifier.height(24.dp))
         AsyncImage(
@@ -508,7 +509,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
                 Modifier.size(32.dp).clip(CircleShape).background(kCard2).clickable {
                     if (dl == null || dl == -1) {
                         val ok = Downloads.start(ctx, t)
-                        Toast.makeText(ctx, if (ok) "بدأ التنزيل" else "مش قادر أنزّلها", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, if (ok) t("بدأ التنزيل", "Download started") else t("مش قادر أنزّلها", "Cannot download this one"), Toast.LENGTH_SHORT).show()
                     }
                 },
                 contentAlignment = Alignment.Center,
@@ -527,7 +528,7 @@ fun TrackRow(t: Track, onPlay: () -> Unit, onFavChanged: () -> Unit) {
                 Store.toggleFavorite(t)
                 fav = Store.isFavorite(t.id)
                 onFavChanged()
-                Toast.makeText(ctx, if (fav) "اتضافت للمفضلة" else "اتشالت من المفضلة", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, if (fav) t("اتضافت للمفضلة", "Added to favorites") else t("اتشالت من المفضلة", "Removed from favorites"), Toast.LENGTH_SHORT).show()
             },
             contentAlignment = Alignment.Center,
         ) { IconHeart(if (fav) kInk else kMuted) }
@@ -562,24 +563,37 @@ fun MiniPlayer(title: String, artist: String, art: String, playing: Boolean, onO
 
 @Composable
 fun SettingsScreen() {
-    var hq by remember { mutableStateOf(true) }
-    var wifi by remember { mutableStateOf(false) }
+    var wifi by remember { mutableStateOf(Store.wifiOnly()) }
+    val dlCount = Store.downloads().size
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
         horizontalAlignment = Alignment.Start,
     ) {
         Spacer(Modifier.height(10.dp))
-        Text("الإعدادات", color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+        Text(t("الإعدادات", "Settings"), color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
         Spacer(Modifier.height(16.dp))
-        SectionLabel("الصوت والتنزيل")
-        SettingRow("جودة صوت عالية", null) { SwitchPill(hq) { hq = it } }
-        SettingRow("التنزيل على الواي فاي بس", null) { SwitchPill(wifi) { wifi = it } }
-        SettingRow("مساحة التخزين", "${Store.downloads().size} أغنية محفوظة") { IconChevron(kMuted) }
+        SectionLabel(t("الصوت والتنزيل", "Audio and downloads"))
+        SettingRow(t("التنزيل على الواي فاي بس", "Download on Wi-Fi only"), null) {
+            SwitchPill(wifi) {
+                wifi = it
+                Store.setWifiOnly(it)
+            }
+        }
+        SettingRow(t("مساحة التخزين", "Storage"), "$dlCount " + t("أغنية محفوظة", "saved songs")) { IconCheck(kMuted) }
         Spacer(Modifier.height(8.dp))
-        SectionLabel("التطبيق")
-        SettingRow("اللغة", "عربي") { IconChevron(kMuted) }
-        SettingRow("المظهر", "داكن") { IconChevron(kMuted) }
-        SettingRow("عن التطبيق", null) { IconChevron(kMuted) }
+        SectionLabel(t("التطبيق", "App"))
+        SettingRow(t("اللغة", "Language"), if (Lang.isAr()) "العربية" else "English") {
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable {
+                    val next = if (Lang.isAr()) "en" else "ar"
+                    Lang.set(next)
+                    Store.setLang(next)
+                }.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(if (Lang.isAr()) "English" else "عربي", color = kInk, fontSize = 12.sp, fontFamily = Tajawal)
+            }
+        }
+        SettingRow(t("عن التطبيق", "About"), "ROM2NA MUSIC 1.0.0") { IconCheck(kMuted) }
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -630,16 +644,16 @@ fun AboutScreen() {
         horizontalAlignment = Alignment.Start,
     ) {
         Spacer(Modifier.height(10.dp))
-        Text("عني", color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+        Text(t("عني", "About"), color = kInk, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
         Text("ROM2NA MUSIC", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(kCard).padding(16.dp)) {
-            InfoRow("الإصدار", "1.0.0")
-            InfoRow("المصدر", "Audius — موسيقى مفتوحة ومرخّصة")
-            InfoRow("التشغيل", "Media3 / ExoPlayer")
+            InfoRow(t("الإصدار", "Version"), "1.0.0")
+            InfoRow(t("المصدر", "Source"), t("Audius — موسيقى مفتوحة ومرخّصة", "Audius — open, licensed music"))
+            InfoRow(t("التشغيل", "Playback"), "Media3 / ExoPlayer")
         }
         Spacer(Modifier.height(16.dp))
-        Text("سجل التشخيص", color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
+        Text(t("سجل التشخيص", "Diagnostics log"), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
         Spacer(Modifier.height(8.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(kCard).padding(12.dp)) {
             Logs.snapshot().takeLast(14).forEach {

@@ -56,7 +56,7 @@ object Downloads {
                 .setDescription(t.artist)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "$SUB/$name")
-                .setAllowedOverMetered(true)
+                .setAllowedOverMetered(!Store.wifiOnly())
             val dm = ctx.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val id = dm.enqueue(req)
             DlState.ids[t.id] = id
@@ -196,14 +196,14 @@ fun DownloadsScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
     val ctx = LocalContext.current
     var list by remember { mutableStateOf(Store.downloads()) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        TopBar("التنزيلات", onBack)
+        TopBar(t("التنزيلات", "Downloads"), onBack)
         if (list.isEmpty()) {
             Text(
-                "مفيش تنزيلات لسه. من الرئيسية أو البحث دوس علامة التنزيل على أي أغنية المصدر بيسمح بتنزيلها.",
+                t("مفيش تنزيلات لسه. من الرئيسية أو البحث دوس علامة التنزيل على أي أغنية المصدر بيسمح بتنزيلها.", "No downloads yet. Tap the download icon on any track the source allows."),
                 color = kMuted, fontSize = 13.sp, fontFamily = Tajawal,
             )
         } else {
-            Text("${list.size} أغنية محفوظة في مجلد الموسيقى", color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
+            Text("${list.size} " + t("أغنية محفوظة في مجلد الموسيقى", "saved in your Music folder"), color = kMuted, fontSize = 11.sp, fontFamily = Tajawal)
             Spacer(Modifier.height(10.dp))
             LazyColumn {
                 items(list) { t ->
@@ -259,9 +259,9 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        TopBar("المكتبة", onBack)
+        TopBar(t("المكتبة", "Library"), onBack)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("الاسم", "الفنان", "التاريخ").forEachIndexed { i, label ->
+            listOf(t("الاسم", "Name"), t("الفنان", "Artist"), t("التاريخ", "Date")).forEachIndexed { i, label ->
                 Box(
                     Modifier.clip(RoundedCornerShape(16.dp))
                         .background(if (sort == i) kInk else kCard2)
@@ -275,7 +275,7 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
         Spacer(Modifier.height(12.dp))
         LazyColumn {
             if (favs.isNotEmpty()) {
-                item { SectionTitle("المفضلة (${favs.size})") }
+                item { SectionTitle(t("المفضلة", "Favorites") + " (${favs.size})") }
                 items(sorted(favs)) { t ->
                     val s = sorted(favs)
                     TrackRow(t, onPlay = { onPlay(s, s.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
@@ -283,7 +283,7 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
                 }
             }
             if (hist.isNotEmpty()) {
-                item { SectionTitle("سجل التشغيل (${hist.size})") }
+                item { SectionTitle(t("سجل التشغيل", "History") + " (${hist.size})") }
                 items(sorted(hist)) { t ->
                     val s = sorted(hist)
                     TrackRow(t, onPlay = { onPlay(s, s.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
@@ -291,18 +291,18 @@ fun LibraryScreen(onBack: () -> Unit, onPlay: (List<Track>, Int) -> Unit) {
                 }
             }
             if (dls.isNotEmpty()) {
-                item { SectionTitle("التنزيلات (${dls.size})") }
+                item { SectionTitle(t("التنزيلات", "Downloads") + " (${dls.size})") }
                 items(sorted(dls)) { t ->
                     val s = sorted(dls)
                     TrackRow(t, onPlay = { onPlay(s, s.indexOf(t)) }, onFavChanged = { favs = Store.favorites() })
                     Spacer(Modifier.height(8.dp))
                 }
             }
-            item { SectionTitle("أغاني الجهاز (${device.size})") }
+            item { SectionTitle(t("أغاني الجهاز", "Device songs") + " (${device.size})") }
             if (device.isEmpty()) {
                 item {
                     Text(
-                        "مفيش أغاني ظاهرة على الجهاز، أو محتاج إذن الوصول للملفات الصوتية.",
+                        t("مفيش أغاني ظاهرة على الجهاز، أو محتاج إذن الوصول للملفات الصوتية.", "No songs found on this device, or the audio permission is not granted."),
                         color = kMuted, fontSize = 12.sp, fontFamily = Tajawal,
                     )
                 }
