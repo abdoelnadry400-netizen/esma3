@@ -821,6 +821,26 @@ fun AboutScreen() {
         Spacer(Modifier.height(16.dp))
         Text(t("سجل التشخيص", "Diagnostics log"), color = kMuted, fontSize = 13.sp, fontFamily = Tajawal)
         Spacer(Modifier.height(8.dp))
+        val ctx = LocalContext.current
+        Box(
+            Modifier.clip(RoundedCornerShape(16.dp)).background(kCard2).clickable {
+                try {
+                    val text = Logs.snapshot().joinToString("\n")
+                    val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "ROM2NA MUSIC log")
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(i, t("شارك السجل", "Share log")))
+                } catch (e: Exception) {
+                    Logs.add("مشاركة السجل فشلت: ${e.message}")
+                }
+            }.padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Text(t("مشاركة السجل", "Share log"), color = kInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = Tajawal)
+        }
+        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(kCard).padding(12.dp)) {
             Logs.snapshot().takeLast(14).forEach {
                 Text(it, color = kMuted, fontSize = 10.sp, fontFamily = Tajawal, modifier = Modifier.fillMaxWidth())
