@@ -7,7 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,25 +29,52 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_5
           disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            set -x
+            adb wait-for-device
+            adb shell wm size 1080x1920
+            adb shell wm density 420
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n com.rom2na.esma3/.MainActivity
-            sleep 18
+            sleep 25
             mkdir -p shots
             adb exec-out screencap -p > shots/01_home.png
-            adb shell input tap 405 1830
+            # تبويب البحث (الثاني من الشمال)
+            adb shell input tap 405 1800
             sleep 3
-            adb exec-out screencap -p > shots/02_search.png
-            adb shell input tap 675 1830
+            adb exec-out screencap -p > shots/02_search_empty.png
+            # خانة البحث + كتابة
+            adb shell input tap 540 175
+            sleep 2
+            adb shell input text "amr"
+            sleep 6
+            adb exec-out screencap -p > shots/03_search_results.png
+            # تشغيل أول نتيجة
+            adb shell input tap 540 441
+            sleep 6
+            adb exec-out screencap -p > shots/04_playing_mini.png
+            # فتح المشغل الكبير من المشغل الصغير
+            adb shell input tap 540 1613
             sleep 3
-            adb exec-out screencap -p > shots/03_settings.png
-            adb shell input tap 945 1830
+            adb exec-out screencap -p > shots/05_player.png
+            # قفل المشغل الكبير
+            adb shell input tap 1000 130
+            sleep 2
+            # تبويب الإعدادات (الثالث)
+            adb shell input tap 675 1800
             sleep 3
-            adb exec-out screencap -p > shots/04_about.png
+            adb exec-out screencap -p > shots/06_settings.png
+            # تبويب عني (الرابع)
+            adb shell input tap 945 1800
+            sleep 3
+            adb exec-out screencap -p > shots/07_about.png
+            adb logcat -d -s ROM2NA:V > shots/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
-          path: shots/*.png
+          path: shots/*
           if-no-files-found: warn
